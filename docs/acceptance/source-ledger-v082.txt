@@ -1,0 +1,45 @@
+===== 书源回归台账 =====
+时间：2026-11-27T02:03:45.547339
+
+[NO_CONTENT] 13 个
+  · 第一版主111  (卡在 content)  未取到内容（content：正文过短（45 字））
+  · 🚬 烈火中文网②  (卡在 search)  未取到内容（search.bookList）
+  · 🔞 肉书屋  (卡在 toc)  未取到内容（toc.chapterList）
+  · 🚬 新御书屋  (卡在 search)  未取到内容（search.bookList）
+  · 🔞 白马楼小说④  (卡在 search)  未取到内容（search.bookList）
+  · 🔞 老王看书  (卡在 search)  未取到内容（search.bookList）
+  · wechat.idejian.com[apiw]  (卡在 search)  未取到内容（search.bookList）
+  · 肉肉屋①  (卡在 toc)  未取到内容（toc.chapterList）
+  · 🔞 免费小说  (卡在 search)  未取到内容（search.bookList）
+  · ⭕️PO18site  (卡在 search)  未取到内容（search.bookList）
+  · po18gw  (卡在 toc)  未取到内容（toc.chapterList）
+  · 🔞18文学  (卡在 bookInfo)  未取到内容（bookInfo.tocUrl）
+  · PO18_御宅屋  (卡在 search)  未取到内容（search.bookList）
+
+[READABLE] 11 个
+  · 🔞📖龙腾小说城  (卡在 done)  搜索/详情/目录/正文 四步通（6 次请求）
+  · 🔞 永远的神小说 🪜  (卡在 done)  搜索/详情/目录/正文 四步通（4 次请求）
+  · 🚬 肉书屋  (卡在 done)  搜索/详情/目录/正文 四步通（4 次请求）
+  · 🚬 第一版主i12  (卡在 done)  搜索/详情/目录/正文 四步通（5 次请求）
+  · 🚬 烟锁重楼  (卡在 done)  搜索/详情/目录/正文 四步通（4 次请求）
+  · 🔞 靠谱小说 🪜  (卡在 done)  搜索/详情/目录/正文 四步通（4 次请求）
+  · 🚬 搜小说  (卡在 done)  搜索/详情/目录/正文 四步通（6 次请求）
+  · 御书屋  (卡在 done)  搜索/详情/目录/正文 四步通（5 次请求） · ⚠ bookInfo: 规则语法错误 · 1 条规则警告
+  · 新御书屋🔞  (卡在 done)  搜索/详情/目录/正文 四步通（6 次请求）
+  · 🔞色趣阁  (卡在 done)  搜索/详情/目录/正文 四步通（4 次请求） · ⚠ bookInfo: 规则语法错误 · 1 条规则警告
+  · BB成人小说  (卡在 done)  搜索/详情/目录/正文 四步通（4 次请求）
+
+[CONNECT_FAILED] 9 个
+  · 第一版主网👿  (卡在 search)  HTTP 404
+  · ♜第一小说② #破冰  (卡在 search)  HTTP 405
+  · 🚬 落宅小说  (卡在 search)  网络超时（请求超时）
+  · 🚬 po18⁷  (卡在 search)  HTTP 404
+  · 🔞 逆鳞  (卡在 search)  HTTP 404
+  · 🚬 新御宅屋  (卡在 toc)  连接失败：TLS 错误：Remote host terminated the handshake
+  · 第一版主⑦  (卡在 search)  HTTP 404
+  · 🚬 御书屋  (卡在 search)  HTTP 404
+  · 🔞爱丽丝书屋  (卡在 search)  HTTP 404
+
+[NEEDS_LOGIN] 1 个
+  · 🎈牛站小说「PO文」  (卡在 search)  HTTP 403
+

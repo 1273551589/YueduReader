@@ -54,6 +54,10 @@ class SourceLedgerTest {
     )
 
     private fun sourceFiles(): List<File> {
+        // -DsourceLedger.file=/path/to/书源.json：直接用用户手上的真实书源集
+        System.getProperty("sourceLedger.file")?.let { path ->
+            return listOf(File(path)).filter { it.isFile }
+        }
         val candidates = listOf(
             File("../sources"),
             File("../../sources"),
@@ -178,6 +182,7 @@ class SourceLedgerTest {
             }
         }
         println(report)
+        System.getProperty("sourceLedger.out")?.let { File(it).apply { parentFile?.mkdirs() }.writeText(report) }
 
         // 台账跑完一定要有结论 —— 全部结构非法说明解析层出问题了
         assertTrue(

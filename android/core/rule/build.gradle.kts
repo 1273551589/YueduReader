@@ -10,6 +10,15 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    testOptions {
+        unitTests.all {
+            it.jvmArgs("-Dfile.encoding=UTF-8")
+            // 书源台账：指定书源文件 / 报告输出路径 / 是否联网
+            listOf("sourceLedger.online", "sourceLedger.file", "sourceLedger.out", "skipOnline").forEach { key ->
+                System.getProperty(key)?.let { v -> it.systemProperty(key, v) }
+            }
+        }
+    }
 }
 
 dependencies {

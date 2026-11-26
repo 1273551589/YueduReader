@@ -16,6 +16,42 @@
 
 ---
 
+## [0.8.2] - 2026-11-27
+
+**模块 0 二次返工**：v0.8.1 用 1/1 页夹具验收漏掉的 5 个问题，全部用多页章节复现后修复；补上「真机点一遍」的自动化防线。
+
+### 修复
+
+- **滚动模式页边距不生效**：滚动正文仍写死 `padding(24.dp)`，只有翻页模式读了 `pagePadding`
+- **翻页模式音量键翻不了页**：`PagerBridge` 把「当前页」当成「末页」，`value + 1 > last` 恒成立，
+  每按一次都被判成越界切章；`DisposableEffect` 也没把 `pageMode` 放进 key。现在维护真实
+  `pageCount`，页内翻页、首末页才切章
+- **翻页模式测量 ≠ 绘制**：分页量的是裸文本，绘制时才加缩进和段距空行，末行会被裁。
+  改为先排版再分页，并维护排版后 ↔ 原文的下标映射，进度文件仍存原文下标
+- **「仿真 / 覆盖」与「平移」完全一样**：用 graphicsLayer 实现覆盖（上层页滑走 + 阴影，下层不动）
+  与仿真（绕左边缘 3D 翻转）
+- **`UrlOption.webView` 不生效**：请求永远走 OkHttp。现在 `webView: true` 交给 WebViewFetcher，
+  并支持 `webJs`
+- **`jsLib` 只存不用**：每次执行规则脚本前先在同一 scope 预执行书源 jsLib
+- **`enabledCookieJar` 只存不用**：新增按域名的 `SourceCookieJar`，仅对声明了它的书源生效；
+  `cookie.getCookie` 也能读到服务端下发的 cookie
+- **`@js` 形态的 `replaceRegex` 原样返回**：ContentProcessor 接入 JS 执行器
+- **JS 脚本里 `result` / `src` / `baseUrl` 未定义**：以前只能 `java.get("result")` 读，
+  书源里常见的 `result.replace(...)` 直接 ReferenceError。现在作为全局变量注入
+- **Pixiv 小说榜点了没反应**：调用的是没人订阅的 `requestOpenNovel()` 信号，改为直接导航；删除该死信号
+- **书架空态写着「搜索结果里长按收藏」但没有这个功能**：搜索结果卡片支持长按加入书架
+
+### 测试
+
+- `RouteRegistrationTest`：`Routes` 每个常量必须在 NavHost 注册，禁止字符串字面量路由
+  （顺手删掉了从未注册也从未使用的 `Routes.HISTORY`）
+- `NavigationSmokeTest`（androidTest）：模拟器上点遍底栏 Tab、书架入口、设置、Pixiv 免登录
+- `PagedReaderLogicTest`：37 页章节的音量键步进、排版下标映射
+- `SourceWiringTest`：webView 分发、jsLib、CookieJar、`@js` replaceRegex 各自证明改变了实际行为
+- `SourceLedgerTest` 支持 `-DsourceLedger.file` / `-DsourceLedger.out`，可直接跑用户的真实书源集
+
+---
+
 ## [0.8.1] - 2026-11-27
 
 **模块 0 验收返工**：修掉路由闪退、设置页无入口、6 个假开关、翻页模式漏排版、核心层反向依赖。
