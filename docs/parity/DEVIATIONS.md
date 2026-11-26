@@ -20,3 +20,73 @@
 - **回滚 / 处置**：已从 `/Users/mac/Downloads/Edge/legado-master.zip` 重新解压替换，
   核验 37M、零构建产物、哈希不变、文件计数 1675/1567 不变。
 - **批准状态**：Director 直接处置（纯环境清理，不涉及产品代码与规格判断）。
+
+## DEV-003 — 剥离 Firebase（google-services 插件 + 3 行依赖）
+
+- **变更**（全部在 `android/app/build.gradle`，源码零改动）：
+  - 删除 `plugins {}` 里的 `alias libs.plugins.google.services`
+  - 删除依赖块里的 4 行：`//firebase, 崩溃统计和性能统计`、`platform(libs.firebase.bom)`、
+    `libs.firebase.analytics`、`libs.firebase.perf`
+- **原因**：
+  1. **凭据归属**：`app/google-services.json` 是 Legado 原作者的生产 Firebase 凭据
+     （`project_id=legado-b3157`、`project_number=620835636521`、真实 `api_key`、4 个 `oauth_client`、
+     `certificate_hash=acc4d404…`）。它不是引擎逻辑，是**运营资产**，不可移植。
+  2. **原理互斥**：Firebase 的 app 绑定以包名为键。R-PLT-3 要求 `applicationId=com.ayanami.reader`，
+     继承原项目 Firebase 在语义上等于宣称我们仍是 `com.legado.app`。两者不可同时成立。
+  3. **构建阻塞**：google-services 4.4.4 在 `processAppDebugGoogleServices` 做硬校验，
+     变体包名 `com.ayanami.reader.debug` 不在 json 里 → `No matching client found`，构建终止。
+  4. **零功能损失**：全仓扫描 `com.google.firebase` / `FirebaseAnalytics` / `FirebasePerformance` /
+     `FirebaseCrashlytics` / `FirebaseApp` / 反射调用 / manifest 条目 / `R.string.google_app_id`
+     —— **全部 0 命中**（grep 有效性已用 `com.google.gson|com.google.android.material` 命中 132 处反证）。
+     受影响的文件只有 4 个，全是配置/文档，零源码。
+     实测反证：移除插件后构建的 APK 能正常启动进 `MainActivity`，`AndroidRuntime:E` 全空。
+- **功能面**：Firebase 在本项目只承担 Analytics 埋点 + Performance 监控，**没有 Crashlytics**、
+  没有 Remote Config 使用、没有 Auth、没有 FCM。数据发往的是原作者的项目，我们既看不到报表也无权限。
+  → 移除后功能损失为 **0**。
+- **影响面**：
+  - APK **实测减少 2,386,845 B（2.28 MiB，−4.68%）**：50,949,303 → 48,562,458 B。
+    并移除 `com.google.android.gms.permission.AD_ID` / `ACCESS_ADSERVICES_AD_ID` 广告权限（待 C4 用 `aapt2 dump permissions` 实测确认）。
+  - 启动略快（省掉必然失败的 `FirebaseApp.initializeApp` 尝试）。
+  - 若将来需要崩溃上报，正确做法是**自建** Firebase 项目或换 Sentry，在后续步骤以独立配置引入。
+- **回滚**：恢复 5 行（1 个插件 + 4 行依赖）。零成本。
+- **安全连带处置**：`android/app/google-services.json` 已加入 `.gitignore`（`.gitignore:45`），
+  **永不进版本库**。理由：该文件含他人生产凭据，一旦 `git add android/` 就会泄漏
+  `api_key` + 4 个 oauth_client。这是安全红线，不是可选项。
+- **批准状态**：Director 依据 2026-11-27 诊断报告采纳（推荐项 A-full）。业主追认待定。
+
+## DEV-004 — debug/release 变体包名带后缀（规格 C4 修正，非代码偏离）
+
+- **变更**：无代码变更。**修正验收口径**。
+- **事实**：模版 `app/build.gradle` 有两个 buildType 各带后缀 ——
+  `:115 applicationIdSuffix '.release'`、`:132 applicationIdSuffix '.debug'`。
+  因此 `defaultConfig.applicationId = com.ayanami.reader` 时：
+  - debug 变体最终包名 = `com.ayanami.reader.debug`
+  - release 变体最终包名 = `com.ayanami.reader.release`
+  - **没有任何变体会产出裸名 `com.ayanami.reader`**
+- **为什么保留后缀**：① 与模版一致（作者两个 buildType 都带后缀，json 里 4 个条目全带后缀无裸名），
+  去掉反而是引入新偏离；② debug/release 可共存，便于验证升级路径；
+  ③ **防覆盖**：oracle APK 与本工程 debug APK 用同一个 debug keystore 签名
+  （证书 SHA-1 均为 `3ef74f0f7114b404412cce10db0ca62209780d2c`），若包名回退成 `com.legado.app.debug`，
+  `adb install -r` 会直接覆盖设备上的 oracle，把 1.2-A.4 的 parity 基准物理销毁。
+- **规格修正**：M0-S3a 的 C4 原写 `package: name='com.ayanami.reader'`，已改为
+  **前缀匹配**：`defaultConfig.applicationId = com.ayanami.reader`（源码可验）
+  **且** `aapt2 dump badging` 的 package name **以 `com.ayanami.reader` 为前缀**（接受 `.debug`/`.release`）。
+  这与 R-PLT-3 原文一致 —— R-PLT-3 说的是 `applicationId` **字段**，该字段值就是 `com.ayanami.reader`，已满足。
+- **附记（模版死代码，保持原样不清理）**：`app/build.gradle:116-120` 有
+  `if (getApplicationIdSuffix() == '.releaseA') { ... }` —— `.releaseA` 是不可达分支，
+  历史 flavor 遗留。逐字复制原则要求**不去顺手清理**。
+
+### DEV-003 补充：剥离 Firebase 后产生的**假文案**（必须后续修掉）
+
+M0-S3a 实测发现，剥离 Firebase 后有一处**文案仍在宣称使用 Firebase**，属于「假开关」同族问题
+（1.4-2：UI 里的说法必须对应真实逻辑）：
+
+| 位置 | 原文 | 问题 |
+|---|---|---|
+| `app/src/main/assets/privacyPolicy.md:1` | 「只采用了 Google Firebase 收集崩溃报告和性能报告」 | Firebase 已剥离 → 假声明 |
+| `app/src/main/res/values*/strings.xml`（`User Privacy and Agreement` 弹窗正文） | 「只采用了Google Firebase收集崩溃报告和性能报告」/「其它一些权限是Google Firebase需要」 | 同上，且原文本身也不准确（项目从来没有 Crashlytics） |
+
+**处置**：M0-S3a 遵循「不许改任何 .xml 源码」的约束，**本步骤不修**。
+已登记为必须在 **M0-S6（设置/关于页面）** 或更早的文案清理步骤中修正为
+「本应用不收集任何用户信息，无第三方分析服务」，并同步改 `privacyPolicy.md`。
+**在修正之前，不得在任何报告里宣称「隐私声明已准确」。**

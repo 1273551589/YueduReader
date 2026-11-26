@@ -28,3 +28,13 @@ scripts-publish.sh
 # Archived legacy build artifacts (keep archive itself tracked)
 _legacy/**/build/
 _legacy/**/.gradle/
+
+# M0-S3a: legado 构建产物
+android/app/cronetlib/
+android/app/so/
+android/local.properties
+
+# 安全红线：app/google-services.json 是 Legado 原作者的生产 Firebase 凭据
+# （project_id=legado-b3157、真实 api_key、4 个 oauth_client）。
+# 本项目已剥离 Firebase（DEV-003），该文件必须永不进版本库。
+android/app/google-services.json

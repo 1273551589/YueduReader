@@ -25,7 +25,10 @@
 | M0-S1 | 解压 + SHA-256 + LICENSE/NOTICE/THIRD_PARTY + legacy tag/branch | `fb77d5bb` | developer | 2（第 1 次无工具权限，重派） | reviewer-m0s1-2026-11-27-a | **CONDITIONAL-PASS**（阻塞 0 / 非阻塞 8） | `docs/parity/steps/M0-S1-evidence.md` | 2026-11-27 03:51 |
 | M0-S1b | 还 M0-S1 欠账（证据补齐 + THIRD_PARTY 版本 + 提交） | `fb77d5bb` | developer | 1 | reviewer-m0s1b-2026-11-27-a | **CONDITIONAL-PASS**（阻塞 0 / 非阻塞 5） | `64cf432` + `docs/parity/steps/M0-S1-evidence.md` | 2026-11-27 04:07 |
 | M0-S2 | 编译并安装 Legado 模版（oracle）到模拟器 | `e11aab8` | developer | 2 | reviewer-m0s2-2026-11-27-b | **CONDITIONAL-PASS**（阻塞 0 / 非阻塞 9） | `docs/parity/oracle.md` + `oracle-patch/` + `out/m0-s2-launch.png` + APK sha `d3a75668…` | 2026-11-27 04:47 |
-| M0-S3 | 复制 Legado 内核，跑通 导入书源→搜索→详情→目录→正文 | | | | | | | |
+| M0-S3a（第1轮·已作废） | 新工程骨架 + Legado 整份逐字复制（只改 applicationId/minSdk） | `35a24de` | developer | 1 | （未派 Reviewer，构建即失败） | **FAIL**（C3 构建失败：google-services 包名校验；C4/C5/C6 未达成；实施者用 -PROBE- 探针区分，未冒充交付） | `out/m0-s3a-PROBE-launch.png` | 2026-11-27 05:07 |
+| M0-S3a（第2轮·有效） | 新工程骨架 + Legado 内核逐字复制（构建+启动通过） | `35a24de` | developer | 2 | reviewer-m0s3a-2026-11-27-a | **CONDITIONAL-PASS**（阻塞 0 / 非阻塞 9） | `docs/parity/steps/M0-S3a-evidence.md` + `scripts/verify-verbatim.sh`（total=2828 identical=2827 differing=1） + APK sha `47728a75…` | 2026-11-27 05:30 |
+| M0-S3b | 最小可运行宿主：跑通 导入书源→搜索→详情→目录→正文 | | | | | | | |
+| M0-S3c | 43 源首轮回归 + 与 oracle 对账（预期暴露真实差距） | | | | | | | |
 | M0-S4 | `:core:design` 设计令牌 + 组件库 + Design Gallery | | | | | | | |
 | M0-S5 | 宿主 + 模块注册表 + 悬浮底栏 + 路由注册测试 | | | | | | | |
 | M0-S6 | 书架 / 历史 / 书源管理 / 设置 | | | | | | | |
@@ -46,6 +49,14 @@
 | M0-S1 | ⑥ 全部产物未提交；`STEP-LEDGER.md` 的 M0-S1 行未闭合，归档以「未提交+全暂存」交接有被打断风险 | 2026-11-27 03:51 | M0-S1b（立即） | ✅ |
 | M0-S1 | ⑦ 证据未留 `git status` 的 rename 原文（C6 明确要求） | 2026-11-27 03:51 | M0-S1b（立即） | ✅ |
 | M0-S1 | ⑧ 「既定约定」的环境项（adb / SDK 写权限 / JDK21 路径 / 网络四项）无实测留痕 | 2026-11-27 03:51 | M0-S1b（立即） | ✅ |
+| M0-S3a | ①② `parity-m0.md` 的 `R.*` 类型列举与两处逐文件数字错误（TintHelper 58→88、ColorPreference 19→22） | 2026-11-27 22:06 | S3a 收尾（已完成） | ✅ |
+| M0-S3a | ③ SPEC-DEFECT：`1006 处 import` 实测 1181；`94 个 Context 依赖` 实测 64 | 2026-11-27 22:06 | S3a 收尾（已完成） | ✅ |
+| M0-S3a | ④ 证据 `applicationId` 行号 66→65 | 2026-11-27 22:06 | S3a 收尾（已完成） | ✅ |
+| M0-S3a | ⑤ DEVIATIONS 的 firebase AAR 体积数字不准 | 2026-11-27 22:06 | S3a 收尾（已完成） | ✅ |
+| M0-S3a | ⑥ `.gitignore` 尾部重复 4 行 | 2026-11-27 22:06 | S3a 收尾（已完成） | ✅ |
+| M0-S3a | ⑦ `docs/rebuild/` 未纳入基线（Director 的提示词文件，早于执行窗口） | 2026-11-27 22:06 | 本次提交一并纳入 | ✅ |
+| M0-S3a | ⑧ 隐私弹窗仍宣称使用 Firebase（假文案） | 2026-11-27 22:06 | **M0-S6 前必须修**（DEV-003 补充） | ⏳ |
+| M0-S3a | ⑨ 证据未记录 `Setting the local password` 首启弹窗 | 2026-11-27 22:06 | 已在证据里补记 | ✅ |
 
 ## 阻塞缺陷定义（**穷举，不得扩大或缩小**，1.8-B）
 
