@@ -144,7 +144,7 @@ capacitor-mediastore
 
 ## C7 证据清单
 
-本文件为 M0-S1-evidence.md，记录了执行命令、输出、C1-C6 实测。C7 PASS（仍明确包含 C1 未达标结果）。
+本文件为 M0-S1-evidence.md，记录了执行命令、输出、C1-C6 实测。C7 PASS（证据文件同时如实记录了 C1 原标准的作废过程；C1 按修正口径 1675/1567 判 PASS）。
 
 ## 额外操作输出/注意
 
@@ -215,3 +215,57 @@ R  android/gradlew.bat -> _legacy/android/gradlew.bat
 R  android/settings.gradle.kts -> _legacy/android/settings.gradle.kts
 ```
 该 status 中还有未跟踪的 LICENSE、NOTICE、THIRD_PARTY.md、_legacy/README.md 与 docs/parity/、docs/rebuild/；当前步骤提交将按既有 M0-S1 交付整体纳入。
+
+### Director 追加核查（2026-11-27 03:57）
+
+上面第 184~202 行的两处 404 是**探测目标本身不存在**，不是网络不可达。逐条核实如下。
+
+**① Cronet：`.aar` 不存在，Legado 也不用 `.aar`**
+
+```
+$ grep -n "CRONET_JARS = \|cronet_api.jar" /tmp/ref/legado-master/app/download.gradle | head -5
+11:def CRONET_JARS = [
+12:        "cronet_api.jar",
+43:tasks.register('downloadJar', Download) {
+60:tasks.register('downloadARM64', Download) {
+69:tasks.register('downloadARMv7', Download) {
+
+# 探测的 cronet-152.0.7977.54.aar 没被任何脚本引用
+$ curl -sL --max-time 25 -r 0-1024 "https://storage.googleapis.com/chromium-cronet/android/152.0.7977.54/Release/cronet/cronet_api.jar" -o /dev/null -w '%{http_code} size=%{size_download}\n'
+206 size=1025
+
+$ curl -sL --max-time 25 -r 0-1024 "https://storage.googleapis.com/chromium-cronet/android/152.0.7977.54/Release/cronet/libs/arm64-v8a/libcronet.152.0.7977.54.so" -o /dev/null -w '%{http_code} size=%{size_download}\n'
+206 size=1025
+```
+
+结论：Legado 实际下载的 7 个 jar 与 5 个 so 路径**可达**（206 = range 请求成功，支持断点续传）。`.aar` 404 属正常，与构建无关。
+
+**② JitPack：zxing-lite 不是 jitpack 坐标**
+
+```
+$ grep -n "zxing" /tmp/ref/legado-master/gradle/libs.versions.toml
+42:zxingLite = "3.5.0"
+213:zxing-lite = { module = "com.github.jenly1314:zxing-lite", version.ref = "zxingLite" }
+
+$ grep -n "zxing" /tmp/ref/legado-master/app/build.gradle | head -3
+347:    implementation(libs.zxing.lite)
+
+$ curl -s -o /dev/null --max-time 20 -w 'jitpack root: %{http_code}\n' https://jitpack.io/
+jitpack root: 200
+```
+
+结论：`com.github.*` 分组走 jitpack（`settings.gradle` 里 `includeGroupByRegex("com\\.github.*")` 绑定 jitpack），但 zxing-lite 的实际坐标是 `com.github.jenly1314:zxing-lite`，探测错误的 artifact 路径必然 404。jitpack 根路径 200，仓库可达。
+
+**③ 按 Gradle 实际会拉的坐标复测**
+
+```
+$ curl -s -o /dev/null --max-time 20 -w 'google maven room 2.8.4: %{http_code}\n' https://dl.google.com/dl/android/maven2/androidx/room/room-runtime/2.8.4/room-runtime-2.8.4.pom
+google maven room 2.8.4: 200
+
+$ curl -s -o /dev/null --max-time 20 -w 'mavenCentral kotlin-stdlib 2.4.20: %{http_code}\n' https://repo1.maven.org/maven2/org/jetbrains/kotlin/kotlin-stdlib/2.4.20/kotlin-stdlib-2.4.20.pom
+mavenCentral kotlin-stdlib 2.4.20: 200
+```
+
+**D5 判定（Director 校正）**：网络四项按真实依赖坐标判定 —— google maven 200、mavenCentral 200、cronet GCS 206、jitpack root 200，**全部可达**。M0-S2 的构建网络前提成立。
+
+> 记录手法教训：网络探测必须打**Gradle 实际会请求的那个 URL**，不能拿"仓库根 + 猜测的 artifact 路径"当证据。否则会把"我猜错了文件名"误报成"网络不通"。

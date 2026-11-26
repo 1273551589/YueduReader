@@ -23,7 +23,7 @@
 | Step | Name | Baseline sha | Implementer | Rounds | Reviewer | Verdict | Evidence | Time |
 |---|---|---|---|---|---|---|---|---|
 | M0-S1 | 解压 + SHA-256 + LICENSE/NOTICE/THIRD_PARTY + legacy tag/branch | `fb77d5bb` | developer | 2（第 1 次无工具权限，重派） | reviewer-m0s1-2026-11-27-a | **CONDITIONAL-PASS**（阻塞 0 / 非阻塞 8） | `docs/parity/steps/M0-S1-evidence.md` | 2026-11-27 03:51 |
-| M0-S1b | 还 M0-S1 欠账（证据补齐 + THIRD_PARTY 版本 + 提交） | `fb77d5bb` | developer | 1 | pending independent review | pending | `docs/parity/steps/M0-S1-evidence.md` | 2026-11-27 03:54 CST |
+| M0-S1b | 还 M0-S1 欠账（证据补齐 + THIRD_PARTY 版本 + 提交） | `fb77d5bb` | developer | 1 | reviewer-m0s1b-2026-11-27-a | **CONDITIONAL-PASS**（阻塞 0 / 非阻塞 5） | `64cf432` + `docs/parity/steps/M0-S1-evidence.md` | 2026-11-27 04:07 |
 | M0-S2 | 编译并安装 Legado 模版（oracle）到模拟器 | | | | | | | |
 | M0-S3 | 复制 Legado 内核，跑通 导入书源→搜索→详情→目录→正文 | | | | | | | |
 | M0-S4 | `:core:design` 设计令牌 + 组件库 + Design Gallery | | | | | | | |
