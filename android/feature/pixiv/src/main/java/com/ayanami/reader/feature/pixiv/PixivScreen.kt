@@ -56,7 +56,6 @@ import com.ayanami.reader.ui.openPixivArtist
 import com.ayanami.reader.ui.openPixivNovel
 import com.ayanami.reader.ui.openPixivViewer
 import com.ayanami.reader.ui.pixivSearch
-import com.ayanami.reader.ui.requestOpenNovel
 import com.ayanami.reader.ui.setPixivRankSafe
 import com.ayanami.reader.ui.theme.CardTint
 import com.ayanami.reader.ui.theme.LocalReaderTokens
@@ -147,7 +146,7 @@ fun PixivScreen(
         }
 
         when (ps.tab) {
-            PixivTab.RANKING -> RankingSection(vm, ps, onOpenViewer)
+            PixivTab.RANKING -> RankingSection(vm, ps, onOpenViewer, onOpenNovel)
             PixivTab.NOVEL -> NovelSection(vm, ps, onOpenNovel)
             PixivTab.TAGS -> TagWallSection(vm, ps, onSearchTag)
             PixivTab.USERS -> ArtistSection(vm, ps, onOpenArtist)
@@ -161,7 +160,8 @@ fun PixivScreen(
 private fun RankingSection(
     vm: ReaderViewModel,
     ps: PixivUiState,
-    onOpenViewer: () -> Unit
+    onOpenViewer: () -> Unit,
+    onOpenNovel: () -> Unit
 ) {
     val t = LocalReaderTokens.current
 
@@ -208,7 +208,7 @@ private fun RankingSection(
             ps.rankingError != null && ps.rankingIllusts.isEmpty() && ps.rankingNovels.isEmpty() ->
                 PixivErrorBox(ps.rankingError!!) { vm.loadPixivRanking(force = true) }
             ps.contentType == PixivContentType.NOVEL ->
-                NovelList(ps, vm)
+                NovelList(ps, vm, onOpenNovel)
             else -> IllustGrid(ps, vm, onOpenViewer)
         }
     }
@@ -340,7 +340,8 @@ private fun IllustGrid(
 @Composable
 private fun NovelList(
     ps: PixivUiState,
-    vm: ReaderViewModel
+    vm: ReaderViewModel,
+    onOpenNovel: () -> Unit
 ) {
     val t = LocalReaderTokens.current
     if (ps.rankingNovels.isEmpty() && !ps.rankingLoading) {
@@ -367,8 +368,9 @@ private fun NovelList(
                 NovelRankCard(
                     novel = novel,
                     onClick = {
+                        // 直接导航：v0.8.1 写的是无人订阅的 requestOpenNovel()，点了没反应
                         vm.openPixivNovel(novel)
-                        vm.requestOpenNovel()
+                        onOpenNovel()
                     }
                 )
             }
@@ -407,7 +409,7 @@ private fun NovelSection(
                 vm.loadPixivRanking(force = true)
             }
         } else {
-            NovelList(ps, vm)
+            NovelList(ps, vm, onOpenNovel)
         }
     }
 }

@@ -2,7 +2,9 @@ package com.ayanami.reader.feature.shelf
 
 import com.ayanami.reader.ui.components.statusBarTopPadding
 import androidx.compose.foundation.background
+import com.ayanami.reader.ui.addToShelf
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -258,7 +260,8 @@ fun SearchScreen(
                 state = state,
                 hits = filteredHits,
                 keyword = keyword,
-                onOpen = onOpen
+                onOpen = onOpen,
+                onCollect = { hit -> vm.addToShelf(hit.books.first().toShelfBook()) }
             )
 
             SearchTab.PIXIV_ILLUST -> PixivIllustSection(
@@ -308,7 +311,9 @@ private fun SourceResultSection(
     state: ReaderUiState,
     hits: List<AggregatedHit>,
     keyword: String,
-    onOpen: (AggregatedHit) -> Unit
+    onOpen: (AggregatedHit) -> Unit,
+    /** 长按收藏进书架（书架空态提示里写的入口）。 */
+    onCollect: (AggregatedHit) -> Unit
 ) {
     val t = LocalReaderTokens.current
 
@@ -335,7 +340,7 @@ private fun SourceResultSection(
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp)
         )
         LazyColumn(modifier = Modifier.fillMaxSize()) {
-            items(hits) { hit -> HitRow(hit, onOpen) }
+            items(hits) { hit -> HitRow(hit, onOpen, onCollect) }
             if (state.searchErrors.isNotEmpty()) {
                 item {
                     Column(Modifier.padding(22.dp)) {
@@ -365,7 +370,11 @@ private fun SourceResultSection(
 }
 
 @Composable
-private fun HitRow(hit: AggregatedHit, onOpen: (AggregatedHit) -> Unit) {
+private fun HitRow(
+    hit: AggregatedHit,
+    onOpen: (AggregatedHit) -> Unit,
+    onCollect: (AggregatedHit) -> Unit
+) {
     val t = LocalReaderTokens.current
     Column(
         modifier = Modifier
@@ -373,6 +382,11 @@ private fun HitRow(hit: AggregatedHit, onOpen: (AggregatedHit) -> Unit) {
             .padding(horizontal = 22.dp)
             .clip(RoundedCornerShape(t.cornerRadius))
             .background(t.surface)
+            .combinedClickable(
+                onClick = { onOpen(hit) },
+                onLongClick = { onCollect(hit) },
+                onLongClickLabel = "加入书架"
+            )
             .padding(16.dp)
     ) {
         Row(verticalAlignment = Alignment.Top) {
@@ -699,3 +713,18 @@ enum class SearchField(val label: String) {
     TITLE("书名"),
     AUTHOR("作者")
 }
+
+/** 搜索结果 → 书架条目：书架只需要地址、书名与来源，目录在打开时再抓。 */
+private fun com.ayanami.reader.core.model.SearchBook.toShelfBook() = com.ayanami.reader.core.model.Book(
+    name = name,
+    author = author,
+    intro = intro,
+    kind = kind,
+    lastChapter = lastChapter,
+    updateTime = updateTime,
+    coverUrl = coverUrl,
+    wordCount = wordCount,
+    bookUrl = bookUrl,
+    origin = origin,
+    originName = originName
+)

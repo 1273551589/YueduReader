@@ -666,31 +666,6 @@ fun ReaderViewModel.setPixivRankSafe(mode: PixivRankMode, type: PixivContentType
     setPixivRank(mode, type)
 }
 
-/**
- * 请求打开小说阅读页。
- *
- * `openPixivNovel` 已经在 viewModelScope 里异步拉正文，
- * UI 需要在**拉起之后**立刻导航（不能等正文回来，那要 1-2 秒）。
- * 用一个计数器让 Composable 侧 `LaunchedEffect` 能观察到"该跳了"。
- */
-var ReaderViewModel.pendingNovelOpen: Boolean
-    get() = PixivOpenSignal.pendingNovel
-    set(v) { PixivOpenSignal.pendingNovel = v }
-
-internal object PixivOpenSignal {
-    var pendingNovel by androidx.compose.runtime.mutableStateOf(false)
-}
-
-/** 标记「现在应该打开阅读页」。 */
-fun ReaderViewModel.requestOpenNovel() {
-    PixivOpenSignal.pendingNovel = true
-}
-
-/** UI 消费掉这个信号。 */
-fun ReaderViewModel.consumeOpenNovelSignal() {
-    PixivOpenSignal.pendingNovel = false
-}
-
 /** 当前画师的作品（给 UI 读，避免直接访问内部列表）。 */
 val ReaderViewModel.artistWorksOf: List<PixivIllust>
     get() = pixivState.artistWorks
