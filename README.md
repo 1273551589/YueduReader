@@ -15,7 +15,48 @@
 | 语言 / UI | Kotlin + Jetpack Compose |
 | 规则支持 | CSS 选择器 / JSON path / XPath / `@js` (Rhino) |
 | 目标平台 | Android 8.0+（minSdk 26） |
-| 当前版本 | **v0.6.0** |
+| 当前版本 | **v0.8.0** |
+
+## 工程结构
+
+拆成 11 个模块，依赖严格单向（箭头即编译顺序）：
+
+```
+core:model     纯数据实体 + RuleError
+core:network   OkHttp 工厂 / HostGate / 代理
+core:rule      Legado 规则引擎 + 书源会话 + 体检 + 分类 + 书城引擎
+core:pixiv     Pixiv 抓取引擎
+core:storage   书架 / 阅读历史 / 书源 / 净化规则 / 进度 / 设置
+core:design    设计令牌 + 通用组件
+core:mod-sdk   MOD 加载 + FeatureModule / HostServices / Navigator 契约
+core:state     应用状态中枢（ReaderViewModel + 各扩展）
+
+feature:reader     阅读器
+feature:shelf      书架 / 历史 / 书源 / 详情 / 搜索 / 设置
+feature:bookstore  书城（占位）
+feature:pixiv      Pixiv（占位）
+
+:app           极简宿主壳
+```
+
+`:app` 不硬编码任何业务页面：底栏完全由 `FeatureRegistry` 驱动。
+加一个新 Tab = 实现一个 `FeatureModule` + 注册一次，宿主一行不用改。
+
+```kotlin
+FeatureRegistry().registerAll(defaultFeatureModules(vm, vm.state))
+```
+
+### 数据存储（书架与历史分离）
+
+| 文件 | 谁在写 | 语义 |
+|---|---|---|
+| `bookshelf.json` | 用户点「加入书架」 | 收藏，只有用户能改 |
+| `readingHistory.json` | 阅读器每次翻章/停手 | 读过的痕迹，自动写 |
+| `bookSources.json` | 导入/删除书源 | 书源 |
+| `replaceRules.json` | 净化规则管理页 | 自定义规则 + 内置规则的启停覆盖 |
+| `progress.json` | —— | v0.7.x 旧格式，启动时一次性迁移 |
+
+两份存储互不写入：移出书架不丢进度，清空历史不影响收藏。
 
 ## 功能
 
@@ -40,6 +81,11 @@
 | 相对 `searchUrl` / `exploreUrl` / `tocUrl` 拼基地址 | ✅ |
 | POST body 里的 `{{key}}` / `{{page}}` 替换 | ✅ |
 | 请求参数按书源声明的 `charset` 编码（GBK 站） | ✅ |
+| `ruleContent.replaceRegex`（`##正则##替换##`）+ 内置通用净化 | ✅ |
+| `exploreUrl`：纯文本 / JSON 数组 / `@js` 动态生成 | ✅ |
+| `ruleExplore.bookList` 为空时回落 `ruleSearch` | ✅ |
+| `source` / `book` / `chapter` 上下文 + `cookie` / `cache` | ✅ |
+| `enabled` 与 `bookSourceEnabled` 双写法兼容 | ✅ |
 
 ### 其他
 

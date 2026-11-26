@@ -33,7 +33,7 @@ class PixivApplication : Application(), ImageLoaderFactory {
             .okHttpClient {
                 OkHttpClient.Builder()
                     // 动态代理：每次请求读当前设置，改完即时生效
-                    .proxySelector(DynamicProxySelector(applicationContext))
+                    .proxySelector(DynamicProxySelector { Settings(applicationContext).proxyUrl })
                     .addInterceptor(Interceptor { chain ->
                         val req = chain.request()
                         val url = req.url.toString()

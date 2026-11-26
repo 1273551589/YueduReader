@@ -16,6 +16,55 @@
 
 ---
 
+## [0.8.0] - 2026-11-26
+
+**多模块底座 + Legado 核心主体**：单体 `:app` 拆成 11 个模块，修掉三个「读不下去」级别的正文问题。
+
+### 架构
+
+- 拆分为 `core:{model,network,rule,pixiv,storage,design,mod-sdk,state}` +
+  `feature:{reader,shelf,bookstore,pixiv}` + 极简 `:app`
+- 依赖严格单向；拆分中修掉三处循环依赖（`RuleError` 下沉 model、
+  MOD 扫描移入 mod-sdk、导航表移到 `:app`）
+- MC 式注册表：底栏由 `FeatureRegistry` 驱动，加 Tab 不改宿主代码
+- `FeatureModule` / `HostServices` / `Navigator` 三件套契约，模块间零直接依赖
+
+### 修复
+
+- **正文只有第一句**：`cssValue()` 命中多个元素时只取第一个就 return。
+  改为全部命中按 `\n` 拼接（对齐 `AnalyzeByJSoup.getString`）；
+  URL 类字段改用新增的 `getStringSingle()`
+- **正文夹带「上一章/下一章」**：`ruleContent.replaceRegex` 从未被执行。
+  新增 `ContentProcessor` 正式执行 `##正则##替换##`，并内置 6 条通用净化规则
+- **HTML 转文本漏块级标签**：`<div>` / `<h1>` / `<li>` 不换行，
+  `<script>` / `<style>` 内容混进正文，实体只认 5 个。
+  新增 `HtmlFormatter` 统一处理（保留 `<img>`，优先 `data-src`）
+- **书源 `enabled` / `bookSourceEnabled` 双写法**：导入时不识别会导致
+  「关掉的源又自己开了」；冲突时 false 优先
+- **`ruleExplore.bookList` 为空时不会回落 `ruleSearch`**：大批源发现页全空
+- **`exploreUrl` 只支持纯文本**：JSON 数组与 `@js` 动态生成的源拿不到分类
+- **JS 运行时缺 `source` / `book` / `chapter` 上下文**：脚本直接 ReferenceError
+
+### 新增
+
+- 书架与阅读历史**彻底分离**为两份存储；`progress.json` 一次性迁移（带哨兵）
+- 书架支持网格/列表、置顶、移出；详情页与阅读器菜单都有加入书架按钮
+- 阅读器自动下一章（滚动触底 / 翻页越界 / 章尾按钮）
+- 首次进入阅读器的操作引导（只弹一次）
+- 四 Tab 完整设置面板：排版 / 外观 / 交互 / 目录，全部接到渲染
+- 纸色新增羊皮纸与纯黑，支持三组自定义配色与亮度
+- 书源后台自动巡检：阅读时让路、低并发、6h TTL、导入后抽检新源
+- `JsRuntime` 补齐 `java.get/post`、真并发 `ajaxAll`、`getStringList`、
+  `setContent`、按域名 `cookie`、`cache`
+- 净化规则管理页：导入 Legado 规则包、逐条启停、恢复默认
+
+### 测试
+
+- 463 个单元用例全部通过（v0.7.1 为 209），新增覆盖正文拼接、净化、
+  `exploreUrl` 全形态、发现规则回落、书架历史分离、注册表、迁移边界
+
+---
+
 ## [0.7.1] - 2026-11-26
 
 **质量收口**：修掉 v0.7.0 的 6 个真实缺陷，小说榜首屏 10 秒 → 2.4 秒，零编译警告。
