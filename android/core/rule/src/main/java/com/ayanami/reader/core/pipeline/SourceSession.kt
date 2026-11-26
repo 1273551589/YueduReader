@@ -86,7 +86,7 @@ class SourceSession(
                     trimmed.substring(4, close)
                 }
             }
-            val rt = com.ayanami.reader.core.rule.JsRuntime(
+            val rt = newJsRuntime(
                 HttpJsBridge(
                     session = this,
                     currentContent = { null },
@@ -186,7 +186,20 @@ class SourceSession(
      * 这里只维护由 `cookie.setCookie` / 抓取响应写入的那部分
      * （`enabledCookieJar` 的完整实现见 OkHttp 侧，这两条路径互不覆盖）。
      */
-    fun cookieFor(url: String): String = cookieByHost[hostOf(url)] ?: ""
+    fun cookieFor(url: String): String {
+        val own = cookieByHost[hostOf(url)].orEmpty()
+        if (!usesCookieJar) return own
+        // enabledCookieJar：服务端下发的 Set-Cookie 也要让脚本看得到
+        val jar = com.ayanami.reader.core.net.HttpFetcher.SourceCookieJar.cookieHeader(url)
+        return listOf(own, jar).filter { it.isNotBlank() }.joinToString("; ")
+    }
+
+    /** 书源是否声明了 `enabledCookieJar`。 */
+    internal val usesCookieJar: Boolean get() = source.enabledCookieJar == true
+
+    /** 本会话所有 JS 运行时统一从这里建：带上书源的 `jsLib`。 */
+    internal fun newJsRuntime(bridge: HttpJsBridge): JsRuntime =
+        JsRuntime(bridge, jsLib = source.jsLib)
 
     fun setCookieFor(url: String, cookie: String) {
         val host = hostOf(url)
@@ -214,7 +227,10 @@ class SourceSession(
         val url: String,
         val method: String,
         val body: String?,
-        val charset: String?
+        val charset: String?,
+        /** UrlOption `webView: true` —— 这个页面必须用 WebView 渲染。 */
+        val webView: Boolean = false,
+        val webJs: String? = null
     )
 
     /**
@@ -262,18 +278,24 @@ class SourceSession(
             )
         }
 
-        return Request(url, method, body, charset)
+        return Request(url, method, body, charset, option?.webView == true, option?.webJs)
     }
 
     /** 发一次请求，失败时把错误落到 [lastError]。 */
     private suspend fun execute(req: Request, extraHeaders: Map<String, String>? = null): String? {
-        val res = fetcher.fetch(
-            url = req.url,
-            method = req.method,
-            body = req.body,
-            headers = mergedHeaders(extraHeaders),
-            charsetName = req.charset
-        )
+        val res = if (req.webView) {
+            // 书源显式要求 WebView：OkHttp 拿到的只是没跑 JS 的壳页面
+            com.ayanami.reader.core.net.WebViewFetcher.fetch(req.url, req.webJs)
+        } else {
+            fetcher.fetch(
+                url = req.url,
+                method = req.method,
+                body = req.body,
+                headers = mergedHeaders(extraHeaders),
+                charsetName = req.charset,
+                useCookieJar = usesCookieJar
+            )
+        }
         return when (res) {
             is FetchResult.Ok -> res.body
             is FetchResult.Err -> {
@@ -455,7 +477,7 @@ class SourceSession(
         val js: ((String) -> String?)? = if (needsJs(source.exploreUrl)) {
             { script ->
                 // 用独立的运行时：分类脚本的执行失败不该污染后续抓取阶段的 lastError
-                val rt = JsRuntime(
+                val rt = newJsRuntime(
                     HttpJsBridge(
                         session = this,
                         currentContent = { null },
@@ -771,7 +793,22 @@ class SourceSession(
             text = merged,
             sourceReplaceRegex = rule.replaceRegex,
             rules = replaceRules,
-            isHtml = true
+            isHtml = true,
+            // `@js:` 形态的 replaceRegex：脚本拿到正文（result），返回值即替换结果
+            jsExecutor = { script, text ->
+                newJsRuntime(
+                    HttpJsBridge(
+                        session = this,
+                        currentContent = { null },
+                        analyzerProvider = { AnalyzeRule() }
+                    ).also { b -> b.logSink = { msg -> jsLogs.add(msg) } }
+                ).run {
+                    // 与 AnalyzeRule 的 @js 约定一致：上一步结果放在 `result`
+                    bindVar("result", text)
+                    bindVar("baseUrl", chapterUrl)
+                    eval(script, text, chapterUrl)
+                }
+            }
         )
 
         if (clean.isEmpty() && images.isEmpty()) {
@@ -900,7 +937,7 @@ class SourceSession(
             analyzerProvider = { analyzer }
         )
         bridge.logSink = { msg -> jsLogs.add(msg) }
-        analyzer.jsRuntime = JsRuntime(bridge)
+        analyzer.jsRuntime = newJsRuntime(bridge)
         return analyzer
     }
 
@@ -919,7 +956,7 @@ class SourceSession(
             analyzerProvider = { analyzer }
         )
         bridge.logSink = { msg -> jsLogs.add(msg) }
-        analyzer.jsRuntime = JsRuntime(bridge)
+        analyzer.jsRuntime = newJsRuntime(bridge)
     }
 
     /** `java.log` 的输出，方便在体检报告里显示。 */

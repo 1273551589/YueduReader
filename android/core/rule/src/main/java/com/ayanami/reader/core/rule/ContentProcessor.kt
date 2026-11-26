@@ -42,7 +42,12 @@ object ContentProcessor {
         sourceReplaceRegex: String? = null,
         rules: List<ReplaceRule> = emptyList(),
         isHtml: Boolean = true,
-        applyBuiltinFallback: Boolean = true
+        applyBuiltinFallback: Boolean = true,
+        /**
+         * `@js:` / `<js>` 形态 replaceRegex 的执行器：(脚本, 当前正文) → 替换结果。
+         * 由 SourceSession 注入（这里不持有 JS 运行时）；为 null 时脚本规则跳过。
+         */
+        jsExecutor: ((script: String, text: String) -> String?)? = null
     ): String {
         if (text.isEmpty()) return text
 
@@ -54,7 +59,7 @@ object ContentProcessor {
         // trim 这一步不能省：导航行常带大量缩进空白，不 trim 正则的 `^\\s*` 会失效。
         if (!sourceReplaceRegex.isNullOrBlank()) {
             out = out.split('\n').joinToString("\n") { it.trim() }
-            out = applyReplaceRegexField(out, sourceReplaceRegex)
+            out = applyReplaceRegexField(out, sourceReplaceRegex, jsExecutor)
         }
 
         // ---- 3. 规则链 ----
@@ -124,10 +129,23 @@ object ContentProcessor {
      *
      * 以 `@js:` / `<js>` 开头的则交给脚本：脚本的返回值是**完整的替换结果**。
      */
-    private fun applyReplaceRegexField(text: String, field: String): String {
+    private fun applyReplaceRegexField(
+        text: String,
+        field: String,
+        jsExecutor: ((String, String) -> String?)?
+    ): String {
         val trimmed = field.trim()
-        // 脚本形态：交回 AnalyzeRule 执行（那里有 JS 运行时与 result 约定）
-        if (isScript(trimmed)) return text   // 由调用方 inject 的 jsExecutor 处理
+        if (isScript(trimmed)) {
+            val script = if (trimmed.startsWith("@js:", ignoreCase = true)) {
+                trimmed.substring(4)
+            } else {
+                val close = trimmed.lastIndexOf("</js>", ignoreCase = true)
+                if (close < 0) return text
+                trimmed.substring(4, close)
+            }
+            // 脚本失败或返回空：保留原文，宁可多几行杂讯也不能把正文清空
+            return jsExecutor?.invoke(script, text)?.takeIf { it.isNotBlank() } ?: text
+        }
 
         val split = RuleAnalyzer.splitRegex(trimmed) ?: return text
         return RegexGuard.replaceTimeout(

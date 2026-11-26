@@ -3,6 +3,7 @@ package com.ayanami.reader.core.net
 import com.ayanami.reader.core.model.RuleError
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -91,13 +92,50 @@ object HttpFetcher {
             .build()
     }
 
+    /**
+     * 书源 `enabledCookieJar = true` 时使用的 cookie 存储：按域名记住 Set-Cookie，
+     * 后续同域请求自动带上（重定向链上的 Set-Cookie 也算，由 OkHttp 回调）。
+     *
+     * 只给声明了它的书源用：全局开 cookie 会让 A 源的登录态串到同域的 B 源。
+     */
+    object SourceCookieJar : okhttp3.CookieJar {
+        private val byHost = java.util.concurrent.ConcurrentHashMap<String, MutableMap<String, okhttp3.Cookie>>()
+
+        override fun saveFromResponse(url: okhttp3.HttpUrl, cookies: List<okhttp3.Cookie>) {
+            val bucket = byHost.getOrPut(url.host.lowercase()) { java.util.concurrent.ConcurrentHashMap() }
+            cookies.forEach { bucket[it.name] = it }
+        }
+
+        override fun loadForRequest(url: okhttp3.HttpUrl): List<okhttp3.Cookie> {
+            val now = System.currentTimeMillis()
+            return byHost[url.host.lowercase()]?.values
+                ?.filter { it.expiresAt > now && it.matches(url) }
+                .orEmpty()
+        }
+
+        /** `cookie.getCookie(url)` 用：拼成请求头格式。 */
+        fun cookieHeader(url: String): String {
+            val u = url.toHttpUrlOrNull() ?: return ""
+            return loadForRequest(u).joinToString("; ") { "${it.name}=${it.value}" }
+        }
+
+        fun clear() = byHost.clear()
+    }
+
+    /** 带 cookie 的 client：newBuilder 共享连接池与线程池，只建一次。 */
+    private val cookieClient: OkHttpClient by lazy {
+        client.newBuilder().cookieJar(SourceCookieJar).build()
+    }
+
     suspend fun fetch(
         url: String,
         method: String = "GET",
         body: String? = null,
         headers: Map<String, String>? = null,
         charsetName: String? = null,
-        timeoutMs: Int = 15_000
+        timeoutMs: Int = 15_000,
+        /** 书源 `enabledCookieJar`：true 时请求走 [SourceCookieJar]。 */
+        useCookieJar: Boolean = false
     ): FetchResult = withContext(Dispatchers.IO) {
         val target = url.trim()
         if (!target.startsWith("http://") && !target.startsWith("https://")) {
@@ -145,7 +183,7 @@ object HttpFetcher {
             // newBuilder().build() 会克隆出一个**新的连接池和线程池**，
             // 每次请求都建一份：下载 50 章 = 100 次请求 = 100 个连接池 +
             // 100 组 Dispatcher 线程，很快就耗尽 fd，请求卡死不动（实测卡在第 4 章）。
-            val call = client.newCall(builder.build())
+            val call = (if (useCookieJar) cookieClient else client).newCall(builder.build())
 
             call.execute().use { resp ->
                 val code = resp.code

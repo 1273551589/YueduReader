@@ -60,6 +60,8 @@ data class UrlOption(
     var headers: Map<String, String>? = null,
     var charset: String? = null,
     var webView: Boolean? = null,
+    /** `webView: true` 时页面加载完要执行的脚本，返回值即正文 HTML。 */
+    var webJs: String? = null,
     var retry: Int? = null,
     var type: String? = null
 )

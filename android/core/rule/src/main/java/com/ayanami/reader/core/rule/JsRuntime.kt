@@ -33,7 +33,15 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 class JsRuntime(
     private val bridge: JsBridge,
-    private val timeoutMs: Long = 5000L
+    private val timeoutMs: Long = 5000L,
+    /**
+     * 书源的 `jsLib`：公共函数库，每次执行前先在同一 scope 里跑一遍，
+     * 规则脚本才能直接调用其中定义的函数（Legado `SharedJsScope` 的语义）。
+     *
+     * v0.8.1 只把字段读进来、从不执行 —— 依赖它的源全部 `ReferenceError`。
+     * Legado 也支持 `{"名字":"url"}` 形式的远程库，这里不下载远程脚本，直接跳过。
+     */
+    private val jsLib: String? = null
 ) {
 
     /** 编译缓存：同一段脚本串只编译一次。 */
@@ -121,13 +129,28 @@ class JsRuntime(
             val binder = JsBinder(ctx, scope, bridge, vars, this, content, baseUrl)
             ScriptableObject.putProperty(scope, "java", binder.buildJavaObject())
 
+            // Legado 脚本的三个隐式全局：上一步结果 `result`、原始内容 `src`、`baseUrl`。
+            // 以前只放进了 java.get 能读的 vars，脚本里直接写 `result.replace(...)`
+            // 会 ReferenceError —— 大量书源的 @js 规则因此静默返回空。
+            val initialResult: Any? = Context.javaToJS(vars["result"] ?: content ?: "", scope)
+            ScriptableObject.putProperty(scope, "result", initialResult)
+            ScriptableObject.putProperty(scope, "src", Context.javaToJS(content ?: "", scope))
+            ScriptableObject.putProperty(scope, "baseUrl", (vars["baseUrl"] as? String) ?: baseUrl)
+
+            val lib = jsLib?.trim()
+            if (!lib.isNullOrEmpty() && !lib.startsWith("{")) {
+                scriptCache.getOrPut(lib) { ctx.compileString(lib, "jsLib", 1, null) }
+                    .exec(ctx, scope)
+            }
+
             val compiled = scriptCache.getOrPut(script) {
                 ctx.compileString(script, "rule", 1, null)
             }
             val result = compiled.exec(ctx, scope)
-            // 脚本里裸写 `result = 'x'` 是挂到 scope 上的全局，不是返回值
+            // 脚本里裸写 `result = 'x'` 是挂到 scope 上的全局，不是返回值。
+            // 只有被**重新赋值**过才算：没动过的 result 是我们注入的输入，不是输出。
             val scopeResult = ScriptableObject.getProperty(scope, "result")
-            if (scopeResult != null && scopeResult !== Scriptable.NOT_FOUND) {
+            if (scopeResult != null && scopeResult !== Scriptable.NOT_FOUND && scopeResult !== initialResult) {
                 val s = stringify(scopeResult)
                 if (s.isNotEmpty()) return s
             }
