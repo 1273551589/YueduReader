@@ -1,6 +1,7 @@
 package com.ayanami.reader
 
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -13,6 +14,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ayanami.reader.host.ReaderHost
 import com.ayanami.reader.host.defaultFeatureModules
 import com.ayanami.reader.mod.FeatureRegistry
+import com.ayanami.reader.mod.VolumeKeyInterceptor
 import com.ayanami.reader.mod.ModLoader
 import com.ayanami.reader.ui.ReaderHostServices
 import com.ayanami.reader.ui.ReaderViewModel
@@ -26,10 +28,31 @@ import com.ayanami.reader.ui.theme.ReaderTheme
  */
 class MainActivity : ComponentActivity() {
 
+    /**
+     * 音量键拦截。
+     *
+     * 音量键会被系统音频通道先消费（弹音量条），Compose 的
+     * `Modifier.onKeyEvent` 根本收不到，只能在 `dispatchKeyEvent` 拦。
+     * 拦截器由阅读页通过 [VolumeKeyInterceptor.install] 装/卸。
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // 只拦「按下」，否则一次按键会翻两页
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            val h = VolumeKeyInterceptor.current
+            if (h != null && h(event.keyCode)) return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent { Root() }
+    }
+
+    override fun onDestroy() {
+        VolumeKeyInterceptor.current = null
+        super.onDestroy()
     }
 }
 

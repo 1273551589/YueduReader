@@ -220,6 +220,13 @@ interface JsBridge {
     fun cachePut(key: String, value: String) {}
     fun cacheGet(key: String): String? = null
 
+    /**
+     * `java.webView(html, url, js)` —— 用 WebView 渲染后取回 HTML。
+     *
+     * 默认实现返回 null（表示当前环境没有 WebView），由 Android 侧覆写。
+     */
+    fun webView(html: String?, url: String, js: String?): String? = null
+
     /** `source.*` / `book.*` / `chapter.*` 这些上下文对象的字段。 */
     fun contextObject(name: String): Map<String, String>? = null
 
@@ -353,9 +360,18 @@ private class JsBinder(
             runtime.lastUnsupported = "startBrowser"
             throw RuntimeException("不支持 java.startBrowser（首版无 WebView）")
         }
-        fn("webView") { _ ->
-            runtime.lastUnsupported = "webView"
-            throw RuntimeException("不支持 java.webView（首版无 WebView）")
+        // `java.webView(html, url, js)` —— 书源里用它过掉「必须跑 JS 才出内容」的页面
+        fn("webView") { args ->
+            val html = str(args, 0).ifBlank { null }
+            val url = str(args, 1)
+            val js = str(args, 2).ifBlank { null }
+            if (!com.ayanami.reader.core.net.WebViewFetcher.available) {
+                // 环境没有 WebView：显式上报，不静默返回空 ——
+                // 用户要能分清「这个源需要 WebView」和「这个源挂了」
+                runtime.lastUnsupported = "webView"
+                return@fn ""
+            }
+            bridge.webView(html, url, js) ?: ""
         }
         fn("startBrowserAwait") { _ ->
             runtime.lastUnsupported = "startBrowserAwait"

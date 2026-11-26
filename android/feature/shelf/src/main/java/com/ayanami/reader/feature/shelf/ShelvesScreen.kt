@@ -57,6 +57,8 @@ import com.ayanami.reader.ui.theme.CardTint
 import com.ayanami.reader.ui.theme.LocalReaderTokens
 import com.ayanami.reader.ui.theme.PillIdleBg
 import com.ayanami.reader.ui.theme.PillSelectedBg
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.IconButton
 
 /**
  * 书架页 —— 收藏与阅读历史**分成两个 Tab**。
@@ -81,6 +83,8 @@ fun ShelvesScreen(
     onSearch: () -> Unit,
     onSources: () -> Unit,
     onMods: () -> Unit,
+    /** 打开设置页。右上角齿轮，一进 App 就能摸到。 */
+    onSettings: () -> Unit = {},
     onOpenRecent: (RecentReading) -> Unit = {},
     onOpenShelfItem: (BookshelfStore.ShelfItem) -> Unit = {}
 ) {
@@ -98,6 +102,17 @@ fun ShelvesScreen(
         StatusBarSpacer(4.dp)
         ScreenHeader(
             title = if (tab == ShelfTab.SHELF) "书架" else "阅读历史",
+            trailing = {
+                // 设置入口曾经完全丢失（底栏没有设置 Tab、书架也没有入口），
+                // 用户根本打不开设置页和净化规则管理
+                IconButton(onClick = onSettings) {
+                    Icon(
+                        Icons.Filled.Settings,
+                        contentDescription = "设置",
+                        tint = t.textSecondary
+                    )
+                }
+            },
             subtitle = when {
                 state.sources.isEmpty() -> "还没有书源，先导入一个"
                 tab == ShelfTab.SHELF -> "${shelf.count} 本收藏 · $enabled 个书源启用"

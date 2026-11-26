@@ -15,7 +15,7 @@
 | 语言 / UI | Kotlin + Jetpack Compose |
 | 规则支持 | CSS 选择器 / JSON path / XPath / `@js` (Rhino) |
 | 目标平台 | Android 8.0+（minSdk 26） |
-| 当前版本 | **v0.8.0** |
+| 当前版本 | **v0.8.1** |
 
 ## 工程结构
 
@@ -86,6 +86,12 @@ FeatureRegistry().registerAll(defaultFeatureModules(vm, vm.state))
 | `ruleExplore.bookList` 为空时回落 `ruleSearch` | ✅ |
 | `source` / `book` / `chapter` 上下文 + `cookie` / `cache` | ✅ |
 | `enabled` 与 `bookSourceEnabled` 双写法兼容 | ✅ |
+| 四阶段 `init` 预处理 | ✅ |
+| `bookUrlPattern` 搜索直跳详情 | ✅ |
+| `%%` 列表交织 / `-` `+` 排序修饰符 | ✅ |
+| `header` 支持 `@js:` 动态生成 | ✅ |
+| 遵守 `concurrentRate` | ✅ |
+| 可选 WebView 抓取（`java.webView`） | ✅ |
 
 ### 其他
 

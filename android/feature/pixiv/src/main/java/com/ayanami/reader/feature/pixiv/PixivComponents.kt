@@ -1,4 +1,4 @@
-package com.ayanami.reader.ui.components
+package com.ayanami.reader.feature.pixiv
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable

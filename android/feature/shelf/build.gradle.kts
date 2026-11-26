@@ -32,6 +32,8 @@ dependencies {
     api(project(":core:mod-sdk"))
     api(project(":core:state"))
     api(project(":core:pixiv"))
+    // 搜索页内嵌 Pixiv 子 Tab，需要共用组件（模块 1 会拆走）
+    api(project(":feature:pixiv"))
     api(project(":core:design"))
     api(platform(libs.compose.bom))
     api(libs.compose.ui)

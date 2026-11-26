@@ -55,17 +55,18 @@ import com.ayanami.reader.ui.PixivSearchMode
 import com.ayanami.reader.ui.SearchTab
 import com.ayanami.reader.ui.ReaderUiState
 import com.ayanami.reader.ui.ReaderViewModel
-import com.ayanami.reader.ui.components.ArtistCard
+import com.ayanami.reader.feature.pixiv.ArtistCard
 import com.ayanami.reader.ui.components.BookCover
 import com.ayanami.reader.ui.components.EmptyHint
-import com.ayanami.reader.ui.components.FilterPill
-import com.ayanami.reader.ui.components.NovelRankCard
-import com.ayanami.reader.ui.components.LoadingBox
+import com.ayanami.reader.feature.pixiv.FilterPill
+import com.ayanami.reader.feature.pixiv.NovelRankCard
+import com.ayanami.reader.feature.pixiv.LoadingBox
 import com.ayanami.reader.ui.components.Pill
-import com.ayanami.reader.ui.components.PixivErrorBox
-import com.ayanami.reader.ui.components.PixivImage
-import com.ayanami.reader.ui.components.formatCount
-import com.ayanami.reader.ui.components.SectionHeaderRow
+import com.ayanami.reader.feature.pixiv.PixivErrorBox
+import com.ayanami.reader.feature.pixiv.PixivImage
+import com.ayanami.reader.feature.pixiv.TagWallCard
+import com.ayanami.reader.feature.pixiv.formatCount
+import com.ayanami.reader.feature.pixiv.SectionHeaderRow
 import com.ayanami.reader.ui.loadPixivTags
 import com.ayanami.reader.ui.openPixivNovel
 import com.ayanami.reader.ui.openPixivViewer
@@ -605,7 +606,7 @@ private fun TagWallGrid(
         ) {
             // ⚠️ 必须走 grid 的 items 别名：LazyColumn 也有 items，同时 import 会歧义
             gridItems(ps.rankingTags) { tag: String ->
-                com.ayanami.reader.ui.components.TagWallCard(
+                TagWallCard(
                     tag = tag,
                     coverUrl = ps.tagCovers[tag].orEmpty(),
                     translated = null,

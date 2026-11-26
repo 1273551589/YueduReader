@@ -232,7 +232,7 @@ fun PixivViewerScreen(
                     Spacer(Modifier.weight(1f))
                     if (info.bookmarkCount > 0) {
                         Text(
-                            "♡ ${com.ayanami.reader.ui.components.formatCount(info.bookmarkCount)}",
+                            "♡ ${formatCount(info.bookmarkCount)}",
                             color = Color.White.copy(alpha = 0.85f),
                             fontSize = 12.sp
                         )

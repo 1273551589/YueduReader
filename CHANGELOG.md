@@ -16,6 +16,48 @@
 
 ---
 
+## [0.8.1] - 2026-11-27
+
+**模块 0 验收返工**：修掉路由闪退、设置页无入口、6 个假开关、翻页模式漏排版、核心层反向依赖。
+
+### 修复
+
+- **点击闪退**：`NavHost` 只注册 4 条路由，模块却在 push `SETTINGS` / `MODS` /
+  `PIXIV_VIEWER` / `PIXIV_ARTIST` → `IllegalArgumentException`。补齐全部二级路由
+- **设置页完全打不开**：底栏没有设置 Tab、书架也没有入口。顶栏加设置齿轮
+- **`switchTab` 不换 Tab**：只 `popBackStack` 不改状态。Tab 状态提升到 `ReaderHost`
+  作用域，`Navigator` 才能真正改它
+- **6 个假开关**（`pagePadding` / `screenBrightness` / `keepScreenOn` /
+  `autoScrollSpeed` / `pageAnimation` / `volumeKeyPaging`）在 v0.8.0 是**零读取点**的
+  纯摆设，现在逐一接到底层（窗口属性 / View 属性 / 按键拦截）
+- **翻页模式漏排版**：只传了字号和行距，字距/字重/字体/缩进全丢。
+  新增 `BodyStyle` 打包全部参数，滚动与翻页共用；测量与绘制复用同一个 `TextStyle`
+- **核心层反向依赖 `:core:pixiv`**：`PixivComponents` 移入 `:feature:pixiv`，
+  清理 `:core:design` / `:feature:reader` 的多余依赖
+
+### 补齐 Legado 能力
+
+- 四阶段 `init` 预处理（此前读了但从不执行，依赖它的源字段全空）
+- `bookUrlPattern`：搜索命中详情页时直接抽详情字段
+- `%%` 列表交织运算（此前被 `op !== "%%"` 显式排除）
+- `bookList` / `chapterList` 的 `-` 倒序与 `+` 正序修饰符
+- `header` 支持 `@js:` / `<js>` 动态生成（缺签名头的源会 403）
+- 遵守 `concurrentRate`（`"1/2000"` → 同 host 间隔 2s）
+- 可选隐藏 WebView 抓取器：`java.webView(...)` 真正可用（15s 超时、现建现毁）
+
+### 新增
+
+- 翻页模式支持本章插图
+- 下一章静默预加载（切章秒开，失败不打扰）
+- 音量键翻页经 `MainActivity.dispatchKeyEvent` 拦截，不弹音量条
+
+### 测试
+
+- 474 个用例全部通过（v0.8.0 为 463），零编译警告
+- 新增：`%%` 交织、`+`/`-` 修饰符、`init` 插值、注册表重复 id
+
+---
+
 ## [0.8.0] - 2026-11-26
 
 **多模块底座 + Legado 核心主体**：单体 `:app` 拆成 11 个模块，修掉三个「读不下去」级别的正文问题。

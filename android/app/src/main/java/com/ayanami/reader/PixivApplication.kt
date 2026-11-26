@@ -28,6 +28,15 @@ import okhttp3.OkHttpClient
  */
 class PixivApplication : Application(), ImageLoaderFactory {
 
+    override fun onCreate() {
+        super.onCreate()
+        // 注入 WebView 抓取器：规则引擎（:core:network）只依赖接口，
+        // 真实现需要 Android WebView 控件，所以只能由宿主来装。
+        com.ayanami.reader.core.net.WebViewFetcher.install(
+            com.ayanami.reader.host.AndroidWebViewFetcher(this)
+        )
+    }
+
     override fun newImageLoader(): ImageLoader =
         ImageLoader.Builder(this)
             .okHttpClient {

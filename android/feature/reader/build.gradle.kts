@@ -31,7 +31,6 @@ dependencies {
     api(project(":core:storage"))
     api(project(":core:mod-sdk"))
     api(project(":core:state"))
-    api(project(":core:pixiv"))
     api(project(":core:design"))
     api(platform(libs.compose.bom))
     api(libs.compose.ui)

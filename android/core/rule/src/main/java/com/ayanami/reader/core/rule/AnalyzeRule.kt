@@ -188,14 +188,15 @@ class AnalyzeRule {
             return runJs(script, initialResult = base)
         }
 
-        // 1) `&&` / `||` 组合
+        // 1) `&&` / `||` / `%%` 组合
         val split = RuleAnalyzer.splitRule(trimmed)
         if (split.rules.size > 1) {
             val results = split.rules.map { evalString(it.trim()) }
-            return if (split.mode == "||") {
-                results.firstOrNull { it.isNotEmpty() } ?: ""
-            } else {
-                results.filter { it.isNotEmpty() }.joinToString("\n")
+            return when (split.mode) {
+                "||" -> results.firstOrNull { it.isNotEmpty() } ?: ""
+                // `%%` 是列表交织，单值语义下按顺序取第一个非空即可
+                "%%" -> results.firstOrNull { it.isNotEmpty() } ?: ""
+                else -> results.filter { it.isNotEmpty() }.joinToString("\n")
             }
         }
 
@@ -572,6 +573,27 @@ class AnalyzeRule {
     // ---------------- 列表 ----------------
 
     private fun evalStringList(ruleStr: String): List<String> {
+        // ---- `%%` 列表交织（对齐 AnalyzeByJSoup.getStringList）----
+        //
+        // 语义：把每段规则各自的结果列表**按下标交错**合并。
+        //   A 命中 [a1,a2,a3]  B 命中 [b1,b2,b3]
+        //   A%%B → [a1, b1, a2, b2, a3, b3]
+        // 用于「书名在前、作者在后，两列并排」这类页面结构 ——
+        // 直接 && 拼接会变成 [a1,a2,a3,b1,b2,b3]，行与行就对不上了。
+        run {
+            val split = RuleAnalyzer.splitRule(ruleStr)
+            if (split.mode == "%%" && split.rules.size > 1) {
+                val perRule = split.rules.map { evalStringList(it.trim()) }
+                if (perRule.any { it.isEmpty() }) return@run
+                val out = ArrayList<String>()
+                val maxLen = perRule.maxOf { it.size }
+                for (i in 0 until maxLen) {
+                    perRule.forEach { list -> if (i < list.size) out.add(list[i]) }
+                }
+                return out
+            }
+        }
+
         // `&&` 组合在列表上不常见，但 `##` 常见 —— 逐项应用正则
         val regexSplit = RuleAnalyzer.splitRegex(ruleStr)
         if (regexSplit != null) {

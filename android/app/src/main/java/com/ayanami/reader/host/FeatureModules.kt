@@ -22,6 +22,10 @@ import com.ayanami.reader.mod.FeatureModule
 import com.ayanami.reader.mod.HostServices
 import com.ayanami.reader.mod.NavTabSpec
 import com.ayanami.reader.mod.Navigator
+import com.ayanami.reader.feature.pixiv.PixivArtistScreen
+import com.ayanami.reader.feature.pixiv.PixivViewerScreen
+import com.ayanami.reader.feature.shelf.ModsScreen
+import com.ayanami.reader.ui.savePixivImage
 
 /**
  * 宿主统一定义的路由名。
@@ -80,9 +84,12 @@ class ShelfFeatureModule(
         ShelvesScreen(
             vm = vm,
             state = state,
-            onSearch = { nav.push(Routes.SEARCH) },
+            // 「搜索」直接切到底栏的搜索 Tab —— 搜索是个常驻功能，
+            // 不该作为二级页叠在书架上面（返回键语义会变乱）。
+            onSearch = { nav.switchTab("search") },
             onSources = { nav.push(Routes.SOURCES) },
             onMods = { nav.push(Routes.MODS) },
+            onSettings = { nav.push(Routes.SETTINGS) },
             onOpenRecent = { item ->
                 vm.openRecent(item)
                 nav.push(Routes.BOOK_DETAIL)
@@ -268,6 +275,36 @@ internal fun SecondaryScreens(
             onPixivChapter = { index -> vm.loadPixivChapter(index) }
         )
         Routes.SOURCES -> SourcesScreen(vm = vm, state = state, onBack = onBack)
+        Routes.SETTINGS -> SettingsScreen(
+            vm = vm,
+            state = state,
+            onSources = { nav.push(Routes.SOURCES) },
+            onMods = { nav.push(Routes.MODS) },
+            onBack = onBack
+        )
+        Routes.MODS -> ModsScreen(vm = vm, state = state, onBack = onBack)
+        Routes.SEARCH -> SearchScreen(
+            vm = vm,
+            state = state,
+            onBack = onBack,
+            onOpen = { hit ->
+                vm.openHit(hit)
+                nav.push(Routes.BOOK_DETAIL)
+            },
+            onOpenViewer = { nav.push(Routes.PIXIV_VIEWER) },
+            onOpenNovel = { nav.push(Routes.READER) },
+            onOpenArtist = { nav.push(Routes.PIXIV_ARTIST) }
+        )
+        Routes.PIXIV_VIEWER -> PixivViewerScreen(
+            vm = vm,
+            onBack = onBack,
+            onSave = { url -> vm.savePixivImage(url) }
+        )
+        Routes.PIXIV_ARTIST -> PixivArtistScreen(
+            vm = vm,
+            onBack = onBack,
+            onOpenViewer = { nav.push(Routes.PIXIV_VIEWER) }
+        )
         else -> Unit
     }
 }

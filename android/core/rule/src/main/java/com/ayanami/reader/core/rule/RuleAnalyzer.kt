@@ -61,9 +61,13 @@ object RuleAnalyzer {
             }
 
             if (!inSingle && !inDouble && !regMode && !jsMode && bracket <= 0) {
-                val op = OPERATORS.firstOrNull { op ->
-                    ruleStr.startsWith(op, i) && op !== "%%"
-                }
+                // ⚠️ 三个运算符都要认，包括 `%%`。
+                //
+                // `%%` 是 Legado 的「列表交织」：把多段规则的结果**按 index 交错**
+                // 合并（`[a1,b1,a2,b2,…]` 而不是 `[a1,a2,b1,b2]`）。
+                // v0.8.0 这里写成 `op !== "%%"` 把它排除了，导致
+                // `title%%author` 这类写法整条被当成一个选择器 → 结果为空。
+                val op = OPERATORS.firstOrNull { op -> ruleStr.startsWith(op, i) }
                 if (op != null) {
                     parts.add(sb.toString())
                     ops.add(op)

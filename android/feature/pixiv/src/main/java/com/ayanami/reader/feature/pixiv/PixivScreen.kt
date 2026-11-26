@@ -48,15 +48,6 @@ import com.ayanami.reader.ui.ReaderViewModel
 import com.ayanami.reader.ui.adultEnabled
 import com.ayanami.reader.ui.artistWorksOf
 import com.ayanami.reader.ui.closePixivArtist
-import com.ayanami.reader.ui.components.ArtistCard
-import com.ayanami.reader.ui.components.FilterPill
-import com.ayanami.reader.ui.components.NovelRankCard
-import com.ayanami.reader.ui.components.PixivImage
-import com.ayanami.reader.ui.components.RoundAvatar
-import com.ayanami.reader.ui.components.TagWallCard
-import com.ayanami.reader.ui.components.LoadingBox
-import com.ayanami.reader.ui.components.PixivErrorBox
-import com.ayanami.reader.ui.components.formatCount
 import com.ayanami.reader.ui.ensurePixivTabLoaded
 import com.ayanami.reader.ui.loadMorePixiv
 import com.ayanami.reader.ui.loadPixivRanking

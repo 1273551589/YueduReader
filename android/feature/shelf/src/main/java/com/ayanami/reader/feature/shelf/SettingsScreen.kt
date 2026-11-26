@@ -43,6 +43,10 @@ import com.ayanami.reader.ui.components.DividerLine
 import com.ayanami.reader.ui.components.ScreenHeader
 import com.ayanami.reader.ui.setAdultEnabled
 import com.ayanami.reader.ui.theme.LocalReaderTokens
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 
 /**
  * 设置中心 —— 收口所有全局配置。
@@ -61,7 +65,9 @@ fun SettingsScreen(
     vm: ReaderViewModel,
     state: ReaderUiState,
     onSources: () -> Unit,
-    onMods: () -> Unit
+    onMods: () -> Unit,
+    /** 返回上一页。Tab 内的设置页传 null（底栏就是导航），二级页传 popBackStack。 */
+    onBack: (() -> Unit)? = null
 ) {
     val t = LocalReaderTokens.current
     val scroll = rememberScrollState()
@@ -84,6 +90,23 @@ fun SettingsScreen(
             .verticalScroll(scroll)
     ) {
         StatusBarSpacer()
+        // 二级页模式要能返回；Tab 模式（底栏）不需要返回键
+        if (onBack != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 8.dp, top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "返回",
+                        tint = t.textPrimary
+                    )
+                }
+            }
+        }
         ScreenHeader(title = "设置", subtitle = "全部配置都在这里")
 
         // ================= 内容安全 =================

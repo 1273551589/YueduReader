@@ -137,6 +137,23 @@ class HttpJsBridge(
 
     // ---------------- Cookie / 缓存 ----------------
 
+    /**
+     * `java.webView` —— 用 Android WebView 渲染后取回 HTML。
+     *
+     * Rhino 里这是同步调用，但 WebView 必须异步等，所以在 IO 线程 `runBlocking`
+     * （Rhino 本身就跑在独立线程池，不会卡主线程）。
+     */
+    override fun webView(html: String?, url: String, js: String?): String? =
+        runBlocking(Dispatchers.IO) {
+            when (val r = com.ayanami.reader.core.net.WebViewFetcher.fetch(url, js)) {
+                is FetchResult.Ok -> r.body
+                is FetchResult.Err -> {
+                    logSink?.invoke("webView 失败 ${r.error.humanMessage}: $url")
+                    null
+                }
+            }
+        }
+
     override fun getCookie(url: String): String = session.cookieFor(url)
 
     override fun setCookie(url: String, cookie: String) = session.setCookieFor(url, cookie)

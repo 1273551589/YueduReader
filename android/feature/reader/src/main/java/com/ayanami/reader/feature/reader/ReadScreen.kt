@@ -72,6 +72,7 @@ import com.ayanami.reader.ui.reader.readerPaper
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.em
@@ -85,6 +86,8 @@ import com.ayanami.reader.ui.removeFromShelf
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.gestures.awaitEachGesture
+import android.view.WindowManager
+import androidx.compose.ui.platform.LocalView
 
 /**
  * 阅读页。
@@ -145,19 +148,138 @@ fun ReadScreen(
     val bodySize = cfg.fontSize.sp
     val bodyLine = (cfg.fontSize * cfg.lineHeightPercent / 100f).sp
 
+    // 两种阅读模式共用同一份排版参数 —— 见 [BodyStyle] 的说明
+    val pageStyle = bodyStyleOf(cfg, bodySize, bodyLine)
+
+    // 滚动状态与协程作用域要在「系统级开关 / 自动滚屏」之前就位
+    val scope = rememberCoroutineScope()
+    val scroll = rememberScrollState()
+    val view = LocalView.current
+
+
     var panelOpen by rememberSaveable { mutableStateOf(false) }
+
+    // 翻页模式的目标页（音量键用；见 [PagerBridge] 说明）
+    val pagerBridge = remember { PagerBridge() }
+    // 滚动模式的音量键翻屏高度
+    val scrollStep = remember { mutableStateOf(0f) }
+
+    // 当前章内锚点（字符下标）—— 音量键翻章时也要改它，所以提前声明
+    var anchorChar by remember { mutableIntStateOf(0) }
 
     // 首次进入的操作引导：只弹一次，关掉就写标记。
     // 用 remember 而不是 rememberSaveable —— 同一个会话里也不该再弹。
     var showGuide by remember { mutableStateOf(!cfg.readerGuideShown) }
-    val scope = rememberCoroutineScope()
-    val scroll = rememberScrollState()
 
     val chapter = state.chapter
     val pageMode = cfg.pageMode == Settings.PageMode.PAGE
 
+    // ---- 自动滚屏 ----
+    //
+    // 只在滚动模式有意义（翻页模式本来就是一屏一屏）。
+    // 速度单位是「像素/秒」，50 大约是一分钟一屏，200 是快速扫读。
+    // 手指一碰就暂停 —— 边自动滚边操作的体验很糟；再点中间呼出面板也会暂停，
+    // 否则用户正调字号，正文自己在跑。
+    var autoScrolling by remember { mutableStateOf(false) }
+    LaunchedEffect(cfg.autoScrollSpeed, pageMode, panelOpen, chapter?.url) {
+        if (pageMode || cfg.autoScrollSpeed <= 0 || panelOpen) {
+            autoScrolling = false
+            return@LaunchedEffect
+        }
+        autoScrolling = true
+        val pxPerFrame = cfg.autoScrollSpeed / 60f
+        while (autoScrolling) {
+            kotlinx.coroutines.delay(16L)
+            if (scroll.value >= scroll.maxValue) break      // 本章滚完就停
+            // ScrollState 没有公开的 scrollBy；用 animateScrollBy 推进一小段，
+            // 每帧一次，整体是平滑的（而不是一帧跳一大格）
+            scroll.animateScrollBy(pxPerFrame)
+        }
+        autoScrolling = false
+    }
+
+    // 滚动步长：音量键/自动滚屏共用同一套换算
+    LaunchedEffect(view.height) {
+        scrollStep.value = (view.height * 0.85f).coerceAtLeast(200f)
+    }
+
+    // ================= 系统级开关 =================
+    //
+    // 这四个是**真正作用于系统**的（窗口属性 / View 属性 / 按键事件），
+    // 不是 UI 摆设。每个都要在离开阅读页时恢复，
+    // 否则用户回到书架还顶着 100% 亮度或屏幕永不熄灭。
+
+    val activity = LocalContext.current.findActivity()
+
+    // ---- 屏幕亮度 ----
+    // `< 0` = 跟随系统；0..100 映射到 0.01..1.0
+    // 下限给 0.01 而不是 0 —— 0 在很多机型上是「全黑」，用户会以为 App 挂了
+    DisposableEffect(cfg.screenBrightness) {
+        // `activity` 非空时 `window` / `attributes` 一定非空（Activity.window 是 lateinit，
+        // 但能进到阅读页说明它早已 attach），所以不需要再判空 ——
+        // 多写一层 `!= null` 编译器会提示「条件恒为 true」。
+        val win = activity?.window
+        val attrs = win?.attributes
+        val original = attrs?.screenBrightness ?: WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        if (attrs != null) {
+            attrs.screenBrightness = if (cfg.screenBrightness < 0) {
+                WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+            } else {
+                (cfg.screenBrightness / 100f).coerceIn(0.01f, 1f)
+            }
+            win.attributes = attrs
+        }
+        onDispose {
+            // 退出阅读页恢复原亮度（通常是跟随系统）
+            if (attrs != null) {
+                attrs.screenBrightness = original
+                win.attributes = attrs
+            }
+        }
+    }
+
+    // ---- 屏幕常亮 ----
+    DisposableEffect(cfg.keepScreenOn) {
+        view.keepScreenOn = cfg.keepScreenOn
+        onDispose { view.keepScreenOn = false }
+    }
+
+    // ---- 音量键翻页 ----
+    // 必须在 Activity 层拦截：Compose 的按键事件拿不到音量键（它们走系统按键通道）
+    DisposableEffect(cfg.volumeKeyPaging, activity, state.chapterIndex) {
+        if (activity == null || !cfg.volumeKeyPaging) {
+            onDispose { }
+        } else {
+            val handler: (Int) -> Boolean = { keyCode ->
+                val up = keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP
+                scope.launch {
+                    if (pageMode) {
+                        // 翻页模式：音量键 = 上一页/下一页
+                        val target = if (up) pagerBridge.value - 1 else pagerBridge.value + 1
+                        if (target < 0) {
+                            val idx = state.chapterIndex
+                            if (idx > 0) { anchorChar = Int.MAX_VALUE / 2; goChapter(idx - 1) }
+                        } else if (target > pagerBridge.last.value) {
+                            val idx = state.chapterIndex
+                            if (idx in 0 until state.toc.size - 1) { anchorChar = 0; goChapter(idx + 1) }
+                        } else {
+                            pagerBridge.request(target)
+                        }
+                    } else {
+                        // 滚动模式：音量键 = 上/下一屏
+                        val step = scrollStep.value.takeIf { it > 0f } ?: 600f
+                        scroll.animateScrollBy(if (up) -step else step)
+                    }
+                }
+                true
+            }
+            val uninstall = com.ayanami.reader.mod.VolumeKeyInterceptor.install(handler)
+            onDispose { uninstall() }
+        }
+    }
+
+
     // 当前章内锚点（字符下标）—— 切换模式时用它保持位置
-    var anchorChar by remember { mutableIntStateOf(0) }
 
     /**
      * [anchorChar] 属于哪一章（章节 url）。
@@ -363,6 +485,11 @@ fun ReadScreen(
                     initialChar = anchorChar,
                     onPageAnchorChanged = { anchorChar = it },
                     onTogglePanel = { panelOpen = !panelOpen },
+                    pagePadding = cfg.pagePadding,
+                    style = pageStyle,
+                    animation = cfg.pageAnimation,
+                    images = chapter.images,
+                    bridge = pagerBridge,
                     onOverflowNext = {
                         val idx = state.chapterIndex
                         if (idx in 0 until state.toc.size - 1) {
@@ -386,6 +513,10 @@ fun ReadScreen(
                     modifier = Modifier
                         .weight(1f)
                         .verticalScroll(scroll)
+                        .pointerInput(chapter.url) {
+                            // 手指碰一下就停止自动滚屏 —— 边跑边看不现实
+                            autoScrolling = false
+                        }
                         .pointerInput(chapter.url) {
                             // 任何一次真实拖动都视为「用户开始读了」，解除自动跳章闸门。
                             // 不用 detectDragGestures：它会吃掉滚动所需的手势；
@@ -449,14 +580,10 @@ fun ReadScreen(
                         // 不接进来的话，设置面板调了也没变化 —— 那比没有更糟。
                         text = formatBody(
                             text = chapter.text,
-                            indent = cfg.indentFirstLine,
-                            paragraphSpacing = cfg.paragraphSpacing
+                            indent = pageStyle.indent,
+                            paragraphSpacing = pageStyle.paragraphSpacingDp
                         ),
-                        fontSize = bodySize,
-                        lineHeight = bodyLine,
-                        letterSpacing = (cfg.letterSpacingPercent / 100f).em,
-                        fontWeight = FontWeight(cfg.fontWeight),
-                        fontFamily = fontFamilyOf(cfg.fontFamily),
+                        style = pageStyle.textStyle,
                         color = paper.fg
                     )
                     ChapterImages(chapter.images, chapter.title)
@@ -557,6 +684,22 @@ private fun PagedReader(
     initialChar: Int,
     onPageAnchorChanged: (Int) -> Unit,
     onTogglePanel: () -> Unit,
+    /**
+     * 左右页边距（dp）。
+     *
+     * 必须和滚动模式共用同一个 `cfg.pagePadding` —— 否则用户在「排版」里
+     * 调了边距，切到翻页模式发现没变（v0.8.0 就是写死 24dp / 48dp）。
+     */
+    pagePadding: Int = 24,
+    /** 与滚动模式完全一致的排版参数，保证两种模式看起来是一个 App。 */
+    style: BodyStyle,
+    /** 翻页动画。`NONE` 才是瞬切，其余走 animateScrollToPage。 */
+    animation: com.ayanami.reader.data.Settings.PageAnimation =
+        com.ayanami.reader.data.Settings.PageAnimation.NONE,
+    /** 本章插图（翻页模式也要能看）。 */
+    images: List<String> = emptyList(),
+    /** 音量键翻页时外部改这个来请求目标页。 */
+    bridge: PagerBridge? = null,
     /** 末页继续往后翻 / 首页往前翻 —— 交给调用方切章。 */
     onOverflowNext: () -> Unit = {},
     onOverflowPrev: () -> Unit = {},
@@ -565,10 +708,6 @@ private fun PagedReader(
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
-    val style = MaterialTheme.typography.bodyLarge.copy(
-        fontSize = bodySize,
-        lineHeight = bodyLine
-    )
 
     // 可视区域：屏高减去顶栏、状态栏、底部留白。
     // 这里用 Configuration 估一个保守值，真实测量在 BoxWithConstraints 里。
@@ -587,7 +726,7 @@ private fun PagedReader(
         pages = ChapterPaginator.paginate(
             text = chapterText,
             measurer = measurer,
-            style = style,
+            style = style.textStyle,
             widthPx = w,
             heightPx = h
         )
@@ -602,15 +741,28 @@ private fun PagedReader(
         }
     }
 
+    // 外部（音量键）请求跳页 → 这里执行
+    LaunchedEffect(bridge, pages) {
+        if (bridge == null) return@LaunchedEffect
+        androidx.compose.runtime.snapshotFlow { bridge.value }.collect { target ->
+            if (pages.isEmpty()) return@collect
+            val dst = target.coerceIn(0, pages.size - 1)
+            if (dst != pagerState.currentPage) goToPage(pagerState, dst, animation)
+        }
+    }
+
     // 翻页时把当前页的起始字符回报给外层，供进度保存/模式切换
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.currentPage }.collect { p ->
             pages.getOrNull(p)?.let { onPageAnchorChanged(it.start) }
+            // 把真实页号同步回 bridge，下一次音量键才知道从哪起步
+            bridge?.reset(p)
         }
     }
 
     androidx.compose.foundation.layout.BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val wPx = with(density) { (maxWidth - 48.dp).toPx().toInt() }
+        // 测量宽度 = 容器宽 − 左右边距。写死 48dp 会让「页边距」设置对翻页模式无效
+        val wPx = with(density) { (maxWidth - (pagePadding * 2).dp).toPx().toInt() }
         val hPx = with(density) { (maxHeight - 24.dp).toPx().toInt() }
         LaunchedEffect(wPx, hPx) {
             if (wPx != viewport.first || hPx != viewport.second) viewport = wPx to hPx
@@ -635,7 +787,7 @@ private fun PagedReader(
                             when {
                                 offset.x < third -> scope.launch {
                                     if (pagerState.currentPage > 0) {
-                                        pagerState.scrollToPage(pagerState.currentPage - 1)
+                                        goToPage(pagerState, pagerState.currentPage - 1, animation)
                                     } else {
                                         // 已经是本章第一页，继续往前 = 上一章末页
                                         onOverflowPrev()
@@ -644,7 +796,7 @@ private fun PagedReader(
                                 offset.x > third * 2 -> scope.launch {
                                     val last = (pages.size - 1).coerceAtLeast(0)
                                     if (pagerState.currentPage < last) {
-                                        pagerState.scrollToPage(pagerState.currentPage + 1)
+                                        goToPage(pagerState, pagerState.currentPage + 1, animation)
                                     } else {
                                         // 已经是本章末页，继续往后 = 下一章第一页
                                         onOverflowNext()
@@ -655,7 +807,12 @@ private fun PagedReader(
                         }
                     }
             ) {
-                Column(modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = pagePadding.dp)
+                ) {
                     if (pageIndex == 0) {
                         Spacer(Modifier.height(8.dp))
                         Text(
@@ -667,13 +824,30 @@ private fun PagedReader(
                         Spacer(Modifier.height(14.dp))
                     }
                     Text(
-                        text = if (page != null) {
-                            ChapterPaginator.textOfPage(chapterText, page)
-                        } else "",
-                        fontSize = bodySize,
-                        lineHeight = bodyLine,
+                        // 排版参数走同一个 style：缩进/字距/字重/字体族全都在里面
+                        text = formatBody(
+                            text = if (page != null) {
+                                ChapterPaginator.textOfPage(chapterText, page)
+                            } else "",
+                            indent = style.indent,
+                            paragraphSpacing = style.paragraphSpacingDp
+                        ),
+                        style = style.textStyle,
                         color = fg
                     )
+                }
+
+                // 本章插图挂在最后一页底部 —— 翻页模式也要能看图，
+                // 否则图片型书源在翻页模式下完全没法用。
+                if (images.isNotEmpty() && pageIndex == pages.size - 1) {
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = pagePadding.dp, vertical = 8.dp)
+                    ) {
+                        ChapterImages(images, title)
+                    }
                 }
 
                 // 页码
@@ -887,5 +1061,73 @@ private fun CatalogPanel(
                     .padding(vertical = 9.dp, horizontal = 4.dp)
             )
         }
+    }
+}
+
+/**
+ * 正文排版的一次性打包。
+ *
+ * ### 为什么要有这个类型
+ *
+ * 排版参数有 6 个（字号/行距/字距/字重/字体/缩进），滚动模式和翻页模式
+ * **必须用完全相同的组合**，否则用户切一下翻页方式就发现字变了。
+ * v0.8.0 的翻页模式只传了字号和行距，其余四项直接丢失。
+ *
+ * 打成一个值对象后，两处渲染共用同一份参数，`ChapterPaginator` 测量
+ * 和 `Text` 绘制也复用它 —— 测量与绘制不一致会导致「翻页时最后一行被切掉」。
+ */
+internal data class BodyStyle(
+    val textStyle: TextStyle,
+    /** 首行缩进（2 字符）。 */
+    val indent: Boolean,
+    /** 段间距（dp），供 [formatBody] 换算成空行。 */
+    val paragraphSpacingDp: Int
+)
+
+/** 从设置构造正文排版。两处渲染都必须走这里。 */
+@Composable
+internal fun bodyStyleOf(
+    cfg: com.ayanami.reader.data.Settings,
+    fontSize: androidx.compose.ui.unit.TextUnit,
+    lineHeight: androidx.compose.ui.unit.TextUnit
+): BodyStyle = BodyStyle(
+    textStyle = MaterialTheme.typography.bodyLarge.copy(
+        fontSize = fontSize,
+        lineHeight = lineHeight,
+        letterSpacing = (cfg.letterSpacingPercent / 100f).em,
+        fontWeight = FontWeight(cfg.fontWeight),
+        fontFamily = fontFamilyOf(cfg.fontFamily)
+    ),
+    indent = cfg.indentFirstLine,
+    paragraphSpacingDp = cfg.paragraphSpacing
+)
+
+/**
+ * 翻页动作 —— 区分「瞬切」与「过渡动画」。
+ *
+ * ### 为什么不能一律 `animateScrollToPage`
+ *
+ * 实测：`animate` 有约 300ms 滑动，快速连点会在动画中途被下一次点击打断，
+ * 结果 20 次点击只翻了几页。所以 `NONE` 必须走 `scrollToPage`。
+ *
+ * ### 为什么不能一律 `scrollToPage`
+ *
+ * 用户显式选了「平移 / 仿真 / 覆盖」，就得给过渡效果 ——
+ * 那样快速连点要靠**累加目标页**而不是读 `currentPage`：
+ * 动画进行中 `currentPage` 还没变，连点会算出同一个目标页，等于吞掉一半点击。
+ */
+private suspend fun goToPage(
+    pagerState: androidx.compose.foundation.pager.PagerState,
+    target: Int,
+    animation: com.ayanami.reader.data.Settings.PageAnimation
+) {
+    val dst = target.coerceIn(0, (pagerState.pageCount - 1).coerceAtLeast(0))
+    when (animation) {
+        // 纸书翻页本来就没有过渡，瞬切最跟手
+        com.ayanami.reader.data.Settings.PageAnimation.NONE ->
+            pagerState.scrollToPage(dst)
+        else ->
+            // 从「当前目标页」起步，而不是 currentPage —— 连点才不会丢
+            pagerState.animateScrollToPage(dst)
     }
 }

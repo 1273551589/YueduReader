@@ -49,6 +49,8 @@ data class BookSource(
 }
 
 data class SearchRule(
+    /** 预处理规则：在解析其他字段之前跑一遍，用于 `@put` 出后续 `{{}}` 要用的变量。 */
+    @SerializedName("init") var init: String? = null,
     @SerializedName("bookList") var bookList: String? = null,
     @SerializedName("name") var name: String? = null,
     @SerializedName("author") var author: String? = null,
@@ -63,6 +65,8 @@ data class SearchRule(
 )
 
 data class ExploreRule(
+    /** 预处理规则，同 [SearchRule.init]。 */
+    @SerializedName("init") var init: String? = null,
     @SerializedName("bookList") var bookList: String? = null,
     @SerializedName("name") var name: String? = null,
     @SerializedName("author") var author: String? = null,
@@ -91,6 +95,8 @@ data class BookInfoRule(
 )
 
 data class TocRule(
+    /** 预处理规则，同 [SearchRule.init]。 */
+    @SerializedName("init") var init: String? = null,
     @SerializedName("chapterList") var chapterList: String? = null,
     @SerializedName("chapterName") var chapterName: String? = null,
     @SerializedName("chapterUrl") var chapterUrl: String? = null,

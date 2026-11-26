@@ -20,6 +20,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -70,6 +71,21 @@ fun ReaderHost(
 ) {
     val nav = rememberNavController()
     val state by vm.state.collectAsState()
+
+    /**
+     * 当前选中的底栏 Tab。
+     *
+     * ### 为什么提到这里而不是留在 `HomeWithTabs` 里
+     *
+     * `Navigator.switchTab(tabId)` 必须能改它。留在 `HomeWithTabs` 的局部
+     * `rememberSaveable` 里时，`Navigator` 完全够不到那个变量 ——
+     * v0.8.0 的 `switchTab` 只 `popBackStack` 不换 Tab，
+     * 于是「书架点搜索」回到了书架页，看起来像点了没反应。
+     *
+     * 放在 `ReaderHost` 作用域还有一个好处：从二级页返回时它不会被重建，
+     * 用户回到的还是离开时那个 Tab。
+     */
+    val currentTab = remember { mutableStateOf<String?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val tokens = LocalReaderTokens.current
 
@@ -100,16 +116,36 @@ fun ReaderHost(
     Box(modifier = Modifier.fillMaxSize().background(tokens.background)) {
         NavHost(navController = nav, startDestination = Routes.HOME) {
             composable(Routes.HOME) {
-                HomeWithTabs(vm, state, registry, host, nav)
+                HomeWithTabs(vm, state, registry, host, nav, currentTab)
             }
             composable(Routes.BOOK_DETAIL) {
-                SecondaryScreen(Routes.BOOK_DETAIL, vm, state, nav)
+                SecondaryScreen(Routes.BOOK_DETAIL, vm, state, nav, currentTab)
             }
             composable(Routes.READER) {
-                SecondaryScreen(Routes.READER, vm, state, nav)
+                SecondaryScreen(Routes.READER, vm, state, nav, currentTab)
             }
             composable(Routes.SOURCES) {
-                SecondaryScreen(Routes.SOURCES, vm, state, nav)
+                SecondaryScreen(Routes.SOURCES, vm, state, nav, currentTab)
+            }
+            // ---- 以下四条曾经漏注册 ----
+            // 模块里早就在 `nav.push(Routes.MODS)` / `Routes.SETTINGS` /
+            // `Routes.PIXIV_VIEWER` / `Routes.PIXIV_ARTIST` 了，但宿主没注册，
+            // 点一下就抛 IllegalArgumentException 直接闪退。
+            // 现在全部补齐，二级页只有一条真源（[SecondaryScreens]）。
+            composable(Routes.SETTINGS) {
+                SecondaryScreen(Routes.SETTINGS, vm, state, nav, currentTab)
+            }
+            composable(Routes.MODS) {
+                SecondaryScreen(Routes.MODS, vm, state, nav, currentTab)
+            }
+            composable(Routes.PIXIV_VIEWER) {
+                SecondaryScreen(Routes.PIXIV_VIEWER, vm, state, nav, currentTab)
+            }
+            composable(Routes.PIXIV_ARTIST) {
+                SecondaryScreen(Routes.PIXIV_ARTIST, vm, state, nav, currentTab)
+            }
+            composable(Routes.SEARCH) {
+                SecondaryScreen(Routes.SEARCH, vm, state, nav, currentTab)
             }
         }
         SnackbarHost(
@@ -131,19 +167,22 @@ private fun HomeWithTabs(
     state: ReaderUiState,
     registry: FeatureRegistry,
     host: HostServices,
-    nav: NavHostController
+    nav: NavHostController,
+    currentTab: MutableState<String?>
 ) {
     val t = LocalReaderTokens.current
     val tabs = remember(registry) { registry.navTabs() }
     val defaultTab = remember(registry) { registry.defaultTabId() }
 
-    // `rememberSaveable` 保证「进详情页再返回」还停在这个 Tab
-    var current by rememberSaveable { mutableStateOf(defaultTab) }
+    // Tab 状态由宿主持有（见 ReaderHost 里的说明），这里只读写
+    val current = currentTab.value ?: defaultTab
 
     // 每个 Tab 的滚动位置/局部状态要独立保存，否则切换 Tab 时列表跳回顶部
     val saveableStateHolder = rememberSaveableStateHolder()
 
-    val navigator = remember(nav) { NavControllerNavigator(nav) }
+    val navigator = remember(nav, currentTab) {
+        NavControllerNavigator(nav, currentTab, defaultTab)
+    }
 
     Scaffold(
         containerColor = t.background,
@@ -153,7 +192,7 @@ private fun HomeWithTabs(
                     tabs.forEach { tab ->
                         NavigationBarItem(
                             selected = current == tab.id,
-                            onClick = { current = tab.id },
+                            onClick = { currentTab.value = tab.id },
                             icon = { Icon(iconFor(tab.icon), contentDescription = tab.label) },
                             label = { Text(tab.label) },
                             colors = NavigationBarItemDefaults.colors(
@@ -194,9 +233,12 @@ private fun SecondaryScreen(
     route: String,
     vm: ReaderViewModel,
     state: ReaderUiState,
-    nav: NavHostController
+    nav: NavHostController,
+    currentTab: MutableState<String?>
 ) {
-    val navigator = remember(nav) { NavControllerNavigator(nav) }
+    val navigator = remember(nav, currentTab) {
+        NavControllerNavigator(nav, currentTab, null)
+    }
     SecondaryScreens(
         route = route,
         vm = vm,
@@ -206,8 +248,17 @@ private fun SecondaryScreen(
     )
 }
 
-/** [Navigator] 的 NavController 实现。 */
-private class NavControllerNavigator(private val nav: NavHostController) : Navigator {
+/**
+ * [Navigator] 的 NavController 实现。
+ *
+ * @param currentTab 宿主持有的 Tab 状态，[switchTab] 直接写它
+ * @param defaultTab 注册表决定的默认 Tab，用于校验未知 tabId
+ */
+private class NavControllerNavigator(
+    private val nav: NavHostController,
+    private val currentTab: MutableState<String?>,
+    private val defaultTab: String?
+) : Navigator {
 
     override fun push(route: String) {
         // launchSingleTop：连点两次不会叠出两层同一个页面
@@ -218,9 +269,16 @@ private class NavControllerNavigator(private val nav: NavHostController) : Navig
         nav.popBackStack()
     }
 
+    /**
+     * 切到底栏某个 Tab。
+     *
+     * 两件事都必须做，少一件就是「点了没反应」：
+     * 1. 先退回 `home`（用户可能正停在详情页/阅读器）
+     * 2. 再改 Tab 状态 —— 这一步 v0.8.0 漏了
+     */
     override fun switchTab(tabId: String) {
-        // Tab 是 home 内部的局部状态，切 Tab 等于「回 home」
         nav.popBackStack(Routes.HOME, false)
+        currentTab.value = tabId.ifBlank { defaultTab }
     }
 }
 

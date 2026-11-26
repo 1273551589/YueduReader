@@ -57,12 +57,80 @@ class SourceSession(
 
     var lastError: RuleError? = null
 
-    /** 书源自带 header（JSON 串），每个请求都要带上 —— 少带会被判成爬虫。 */
+    /**
+     * 书源自带 header，每个请求都要带上 —— 少带会被判成爬虫。
+     *
+     * ### 三种写法都要支持
+     *
+     * 1. JSON 串：`{"User-Agent": "..."}`
+     * 2. `@js:` / `<js>` 脚本：动态生成（常用来算签名头）
+     * 3. 空
+     *
+     * 脚本形态是 v0.8.0 缺的：那些源每次请求都少一个签名头，
+     * 服务端直接 403 —— 表现为「这个源搜什么都是空的」。
+     */
     private val sourceHeaders: Map<String, String> by lazy {
         val raw = source.header
-        if (raw.isNullOrBlank()) emptyMap()
-        else LenientJson.parseStringMap(raw) ?: emptyMap()
+        if (raw.isNullOrBlank()) return@lazy emptyMap()
+        val trimmed = raw.trim()
+
+        // 脚本形态：跑一次拿 JSON 串
+        if (trimmed.startsWith("@js:", ignoreCase = true) ||
+            trimmed.startsWith("<js>", ignoreCase = true)
+        ) {
+            val script = when {
+                trimmed.startsWith("@js:", ignoreCase = true) -> trimmed.substring(4)
+                else -> {
+                    val close = trimmed.lastIndexOf("</js>", ignoreCase = true)
+                    if (close < 0) return@lazy emptyMap()
+                    trimmed.substring(4, close)
+                }
+            }
+            val rt = com.ayanami.reader.core.rule.JsRuntime(
+                HttpJsBridge(
+                    session = this,
+                    currentContent = { null },
+                    analyzerProvider = { AnalyzeRule() }
+                )
+            )
+            val out = rt.eval(script, null, baseUrl)?.trim()
+            if (out.isNullOrBlank()) {
+                noteWarning(currentStage.ifBlank { "header" }, RuleError.JsThrown("header 脚本返回空"))
+                return@lazy emptyMap()
+            }
+            return@lazy LenientJson.parseStringMap(out) ?: emptyMap()
+        }
+
+        LenientJson.parseStringMap(trimmed) ?: emptyMap()
     }
+
+    /**
+     * `concurrentRate` 解析成「同 host 最小间隔毫秒」。
+     *
+     * Legado 的格式是 `"并发数/间隔毫秒"`，例如 `"1/1000"` = 同时 1 个、间隔 1s。
+     * 也接受纯数字（当间隔用）。
+     *
+     * ### 为什么必须遵守
+     *
+     * 书源作者写 `"1/2000"` 就是明确告诉你「这个站经不起并发」。
+     * 忽略它的后果不是慢，是**封 IP** —— 而封了之后这个源对所有人都废了。
+     */
+    internal fun concurrentRateIntervalMs(): Long {
+        val raw = source.concurrentRate?.trim().orEmpty()
+        if (raw.isEmpty()) return 0L
+        // "1/1000" → 取斜杠右边
+        val right = raw.substringAfter('/', "").trim()
+        val candidate = right.ifEmpty { raw }
+        return candidate.toLongOrNull()?.takeIf { it > 0 } ?: 0L
+    }
+
+    /** 本会话实际使用的请求间隔：书源声明优先，否则用 [defaultIntervalMs]。 */
+    /**
+     * `public`：搜索聚合在 `:core:state`，跨模块要读它。
+     * 书源的限流参数属于**对外契约**，不是内部实现细节。
+     */
+    fun effectiveIntervalMs(defaultIntervalMs: Long): Long =
+        concurrentRateIntervalMs().takeIf { it > 0 } ?: defaultIntervalMs
 
     /** 书源基地址：所有相对地址都相对它解析。 */
     private val baseUrl: String
@@ -247,6 +315,7 @@ class SourceSession(
         return parseList(
             body = body,
             pageUrl = req.url,
+            initRule = rule.init,
             listRule = listRule,
             name = rule.name,
             author = rule.author,
@@ -408,6 +477,8 @@ class SourceSession(
     private fun parseList(
         body: String,
         pageUrl: String,
+        /** 该阶段的 `init` 预处理（见 [runInitRule]）。 */
+        initRule: String? = null,
         listRule: String,
         name: String?,
         author: String?,
@@ -420,8 +491,41 @@ class SourceSession(
         bookUrl: String?
     ): List<SearchBook> {
         val analyze = attachJs(newAnalyzer(body, pageUrl))
+        // 先跑 init —— 后续字段里的 `{{变量}}` 全靠它填
+        runInitRule(analyze, initRule)
 
-        val elements = analyze.getElements(stripForList(listRule))
+        // ---- bookUrlPattern：搜索命中了详情页就直接当详情解析 ----
+        //
+        // 真实场景：不少站在「搜索」时如果关键词精确匹配，会直接 302/渲染到
+        // **详情页**而不是列表页。此时列表选择器必然命中 0 条，整条搜索白跑。
+        // Legado 的处理是先用 `bookUrlPattern` 判断当前 URL 是不是详情页，
+        // 是的话跳过列表、直接走详情页字段抽取。
+        val pattern = source.bookUrlPattern
+        if (pattern != null && pattern.isNotBlank() && shouldTreatAsDetail(pageUrl, pattern)) {
+            val name = analyze.getString(name ?: "tag.h1@text")?.trim().orEmpty()
+            if (name.isNotEmpty()) {
+                return listOf(
+                    com.ayanami.reader.core.model.SearchBook(
+                        name = name,
+                        author = analyze.getString(author)?.trim().orEmpty(),
+                        kind = analyze.getString(kind)?.takeIf { it.isNotBlank() },
+                        intro = analyze.getString(intro)?.takeIf { it.isNotBlank() },
+                        lastChapter = analyze.getString(lastChapter)?.takeIf { it.isNotBlank() },
+                        updateTime = analyze.getString(updateTime)?.takeIf { it.isNotBlank() },
+                        coverUrl = analyze.getStringSingle(coverUrl)?.takeIf { it.isNotBlank() },
+                        wordCount = analyze.getString(wordCount)?.takeIf { it.isNotBlank() },
+                        bookUrl = pageUrl,
+                        origin = source.bookSourceUrl,
+                        originName = source.bookSourceName
+                    )
+                )
+            }
+        }
+
+        val elements = analyze.getElements(stripForList(listRule)).let { list ->
+            // `-` 倒序 / `+` 正序（见 [listOrderOf]）
+            if (listOrderOf(listRule) < 0) list.reversed() else list
+        }
         if (elements.isEmpty()) {
             lastError = RuleError.SelectorEmpty("$currentStage.bookList")
             return emptyList()
@@ -478,6 +582,7 @@ class SourceSession(
         val body = execute(Request(url, "GET", null, null)) ?: return null
 
         val analyze = attachJs(newAnalyzer(body, url))
+        runInitRule(analyze, rule.init)
 
         val name = analyze.getString(rule.name ?: "tag.h1@text")?.trim().orEmpty()
         // tocUrl 可能是相对地址 —— 不拼就会拿 "/list/1.html" 去发请求
@@ -538,6 +643,8 @@ class SourceSession(
             firstBody = null
 
             val analyze = attachJs(newAnalyzer(currentBody, pageUrl))
+            // AnalyzeRule 内部会处理 {{}} 插值，这里直接传原串
+            runInitRule(analyze, rule.init)
 
             // 下一页规则要在**当前页**上求值，不能等循环变量被改写
             val nextRaw: String? = rule.nextTocUrl
@@ -575,8 +682,14 @@ class SourceSession(
             pageUrl = nextRaw?.let { UrlTemplate.resolveIfRelative(pageUrl, it) }
         }
 
-        if (out.isEmpty()) lastError = RuleError.SelectorEmpty("toc.items")
-        return out
+        if (out.isEmpty()) {
+            lastError = RuleError.SelectorEmpty("toc.items")
+            return out
+        }
+        // `-chapterList` = 目录倒序（很多站最新章节在前）
+        val ordered = if (listOrderOf(rule.chapterList) < 0) out.reversed() else out
+        // 重排后 index 必须与顺序一致 —— 阅读器靠它算「第 N 章」
+        return ordered.mapIndexed { i, c -> c.copy(index = i) }
     }
 
     // ---------------- 正文 ----------------
@@ -690,10 +803,65 @@ class SourceSession(
             throw UnsupportedRuleException()
         }
         // 去掉 `##正则##` 尾巴（列表层的正则在逐条取值时应用）
-        val noRegex = parsed.rule.substringBefore("##").trim()
+        var noRegex = parsed.rule.substringBefore("##").trim()
+        // 剥掉开头的 `-` / `+` 排序修饰符 —— 它由 [listOrderOf] 单独读取，
+        // 留在选择器里会变成非法 CSS（`-class.item` 直接抛异常）
+        if (noRegex.startsWith("-") || noRegex.startsWith("+")) {
+            noRegex = noRegex.substring(1).trimStart()
+        }
         val steps = RuleSteps.splitSteps(noRegex).map { it.trim() }.filter { it.isNotEmpty() }
         val sel = RuleSteps.selectorSteps(steps)
         return sel.joinToString("@")
+    }
+
+    /**
+     * 读取 `bookList` / `chapterList` 开头的排序修饰符。
+     *
+     * Legado 的约定（`BookList.kt`）：
+     * - `-` 倒序：`-class.item` → 先解析再 `reverse()`
+     * - `+` 正序：`+class.item` → 显式正序（与不写等价，但兼容作者写法）
+     *
+     * 用途：很多站点的目录是「最新章节在前」，作者用 `-` 明确要求倒序。
+     * 忽略它会让一卷书从最后一章开始读。
+     */
+    internal fun listOrderOf(ruleRaw: String?): Int = when {
+        ruleRaw.isNullOrBlank() -> 0
+        ruleRaw.trimStart().startsWith("-") -> -1
+        ruleRaw.trimStart().startsWith("+") -> 1
+        else -> 0
+    }
+
+    /**
+     * 这个 URL 是不是「详情页」？
+     *
+     * `bookUrlPattern` 是书源作者写的正则（如 `/book/\d+\.html`）。
+     * 写错了不该让整条搜索崩掉，所以编译失败按「不是详情页」处理。
+     */
+    private fun shouldTreatAsDetail(url: String, pattern: String): Boolean =
+        runCatching { Regex(pattern).containsMatchIn(url) }.getOrDefault(false)
+
+    /**
+     * 执行某阶段的 `init` 预处理规则。
+     *
+     * ### 它是干什么的
+     *
+     * Legado 的 `ruleSearch.init` / `ruleBookInfo.init` / `ruleToc.init` 是
+     * **在解析正式字段之前**跑的一段规则，典型用途：
+     * - `@js:` 把 HTML 里的一段 JS 变量抽出来存进变量表（后续字段用 `{{x}}` 引用）
+     * - 修正被转义过的 HTML
+     * - 从 `<script>` 里拿 JSON
+     *
+     * 该脚本**没有返回值**（返回值被忽略），副作用写在 `@put` / `sharedVars` 上。
+     *
+     * ### 为什么以前完全没实现
+     *
+     * v0.8.0 把 `init` 字段读进来了却从不执行 —— 所有依赖它的书源，
+     * 后续字段里的 `{{变量}}` 全是空串，整条规则静默返回空。
+     */
+    private fun runInitRule(analyze: com.ayanami.reader.core.rule.AnalyzeRule, initRule: String?) {
+        if (initRule.isNullOrBlank()) return
+        // init 的结果没人用，但跑一次就能把 @put 的变量填进变量表
+        analyze.getString(initRule)
     }
 
     /**

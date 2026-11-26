@@ -1,10 +1,11 @@
-package com.ayanami.reader.data
+package com.ayanami.reader
 
 import com.ayanami.reader.core.net.DynamicProxySelector
 import com.ayanami.reader.core.pixiv.PixivClient
 import com.ayanami.reader.core.pixiv.PixivIllust
 import com.ayanami.reader.core.pixiv.PixivNovel
 import com.ayanami.reader.core.pixiv.PixivNovelRankingParser
+import com.ayanami.reader.core.pixiv.PixivRankMode
 import com.ayanami.reader.ui.PixivUiState
 import com.google.gson.JsonParser
 import org.junit.Assert.assertEquals

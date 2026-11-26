@@ -414,8 +414,11 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
                         for (src in group) {
                             val gateUrl = src.bookSourceUrl.ifBlank { "unknown://${src.bookSourceName}" }
                             val s = SourceSession(src, polite = true)
+                            // 书源声明了 `concurrentRate` 就遵守它 —— 作者写
+                            // "1/2000" 就是明说这个站经不起并发，无视会封 IP
+                            val interval = s.effectiveIntervalMs(HostGate.searchIntervalMs)
                             val r = runCatching {
-                                HostGate.run(gateUrl, HostGate.searchIntervalMs) {
+                                HostGate.run(gateUrl, interval) {
                                     s.search(keyword)
                                 }
                             }.getOrElse { emptyList() }
@@ -518,6 +521,13 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
             repo.saveProgress(book.bookUrl, index, chapter.title, book.name)
             loadRecentReading()
             _state.value = _state.value.copy(loadingChapter = false, chapter = text)
+
+            // ---- 静默预加载下一章 ----
+            //
+            // 切下一章时如果现抓，用户会看到 loading 转圈（常见 1-3 秒）。
+            // 这里在后台把下一章正文写进缓存，切过去就是秒开。
+            // 失败**完全不提示** —— 它只是优化，预取失败不影响正常阅读。
+            prefetchNextChapter(index)
         }
     }
 
@@ -527,5 +537,36 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
 
     fun consumeMessage() {
         _state.value = _state.value.copy(message = null)
+    }
+}
+
+/**
+ * 静默预取下一章正文。
+ *
+ * ### 三条纪律
+ *
+ * 1. **不打扰**：失败不 toast、不写 error 字段 —— 预取是优化，不是功能。
+ * 2. **不重复**：已有缓存直接跳过（离线下载写过的也算）。
+ * 3. **可取消**：跟着 `viewModelScope`，退出阅读页自动放弃。
+ */
+internal fun ReaderViewModel.prefetchNextChapter(currentIndex: Int) {
+    val book = _state.value.openedBook ?: return
+    val toc = _state.value.toc
+    val next = currentIndex + 1
+    if (next !in toc.indices) return
+    if (download.readCached(book.bookUrl, next) != null) return
+
+    val src = _state.value.sources.firstOrNull { it.bookSourceUrl == book.origin }
+    if (src == null) return
+    val chapter = toc[next]
+
+    viewModelScope.launch {
+        val text = withContext(Dispatchers.IO) {
+            runCatching { SourceSession(src).content(chapter) }.getOrNull()
+        }
+        if (text == null || text.text.isBlank()) return@launch
+        withContext(Dispatchers.IO) {
+            download.writeCached(book.bookUrl, next, chapter.title, text.text)
+        }
     }
 }
