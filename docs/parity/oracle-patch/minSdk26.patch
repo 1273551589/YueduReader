@@ -1,0 +1,11 @@
+--- app/build.gradle
++++ app/build.gradle
+@@ -64,7 +64,7 @@
+     }
+     defaultConfig {
+         applicationId "com.legado.app"
+-        minSdk 23
++        minSdk 26
+         targetSdk 36
+         versionCode = versionCodeValue
+         versionName version
