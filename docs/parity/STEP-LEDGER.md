@@ -27,7 +27,7 @@
 | M0-S2 | 编译并安装 Legado 模版（oracle）到模拟器 | `e11aab8` | developer | 2 | reviewer-m0s2-2026-11-27-b | **CONDITIONAL-PASS**（阻塞 0 / 非阻塞 9） | `docs/parity/oracle.md` + `oracle-patch/` + `out/m0-s2-launch.png` + APK sha `d3a75668…` | 2026-11-27 04:47 |
 | M0-S3a（第1轮·已作废） | 新工程骨架 + Legado 整份逐字复制（只改 applicationId/minSdk） | `35a24de` | developer | 1 | （未派 Reviewer，构建即失败） | **FAIL**（C3 构建失败：google-services 包名校验；C4/C5/C6 未达成；实施者用 -PROBE- 探针区分，未冒充交付） | `out/m0-s3a-PROBE-launch.png` | 2026-11-27 05:07 |
 | M0-S3a（第2轮·有效） | 新工程骨架 + Legado 内核逐字复制（构建+启动通过） | `35a24de` | developer | 2 | reviewer-m0s3a-2026-11-27-a | **CONDITIONAL-PASS**（阻塞 0 / 非阻塞 9） | `docs/parity/steps/M0-S3a-evidence.md` + `scripts/verify-verbatim.sh`（total=2828 identical=2827 differing=1） + APK sha `47728a75…` | 2026-11-27 05:30 |
-| M0-S3b | 最小可运行宿主：跑通 导入书源→搜索→详情→目录→正文 | | | | | | | |
+| M0-S3b | 最小可运行宿主：跑通 导入书源→搜索→详情→目录→正文 | `a764039` | developer | 1 | reviewer-m0s3b-2026-11-27-a | **CONDITIONAL-PASS**（阻塞 0 / 非阻塞 7；C5 判 FAIL=内容洁净度未达标） | `docs/parity/steps/M0-S3b-evidence.md` + `source-ledger-m0.md` + `oracle-diff-m0.md` + `out/m0-s3b-*.png`（44 张）+ `out/logs/*`（16 个原始 logcat + `analysis.json`） | 2026-11-27 07:07 |
 | M0-S3c | 43 源首轮回归 + 与 oracle 对账（预期暴露真实差距） | | | | | | | |
 | M0-S4 | `:core:design` 设计令牌 + 组件库 + Design Gallery | | | | | | | |
 | M0-S5 | 宿主 + 模块注册表 + 悬浮底栏 + 路由注册测试 | | | | | | | |
@@ -57,6 +57,13 @@
 | M0-S3a | ⑦ `docs/rebuild/` 未纳入基线（Director 的提示词文件，早于执行窗口） | 2026-11-27 22:06 | 本次提交一并纳入 | ✅ |
 | M0-S3a | ⑧ 隐私弹窗仍宣称使用 Firebase（假文案） | 2026-11-27 22:06 | **M0-S6 前必须修**（DEV-003 补充） | ⏳ |
 | M0-S3a | ⑨ 证据未记录 `Setting the local password` 首启弹窗 | 2026-11-27 22:06 | 已在证据里补记 | ✅ |
+| M0-S3b | 「发布」污染未进 DEVIATIONS（唯一可读源 100% 段落带垃圾） | 2026-11-27 23:07 | 已登记 DEV-005，**M0-S3c 必修** | ⏳ |
+| M0-S3b | C5 措辞未含「站点插字」类噪声，导致判定靠解释 | 2026-11-27 23:07 | 已登记 DEV-006，S3c 起显式写进标准 | ✅ |
+| M0-S3b | evidence 摘要/台账标题残留「站点已死」「1 条干净正文」旧说法 | 2026-11-27 23:07 | 已修正为「站点侧 SQL 超时」「0 条完全干净」 | ✅ |
+| M0-S3b | DB 计数命令缺 WAL（43 vs 44） | 2026-11-27 23:07 | 已补 `legado.db-wal` / `-shm` | ✅ |
+| M0-S3b | 「105 章」与 oracle 未做同书对账（oracle 只对过《嫁神》44 章） | 2026-11-27 23:07 | **M0-S3c 补同书对账** | ⏳ |
+| M0-S3b | sfacg 的 `@js`/Rhino 定性未闭合（oracle 库里没有 SF 源） | 2026-11-27 23:07 | **M0-S3c 第一时间闭合**（10 分钟工作量） | ⏳ |
+| M0-S3b | 「11 段」是 grep 行口径（实际 12 行），复算会打架 | 2026-11-27 23:07 | 已加口径说明，段落以站点原始 HTML 为准 | ✅ |
 
 ## 阻塞缺陷定义（**穷举，不得扩大或缩小**，1.8-B）
 
