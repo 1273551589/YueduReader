@@ -75,6 +75,8 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.foundation.clickable
@@ -246,7 +248,9 @@ fun ReadScreen(
 
     // ---- 音量键翻页 ----
     // 必须在 Activity 层拦截：Compose 的按键事件拿不到音量键（它们走系统按键通道）
-    DisposableEffect(cfg.volumeKeyPaging, activity, state.chapterIndex) {
+    // key 必须包含 pageMode / toc.size：handler 闭包里读的是它们的快照，
+    // 少了 pageMode 会出现「切到翻页模式后音量键仍在滚动旧的 ScrollState」。
+    DisposableEffect(cfg.volumeKeyPaging, activity, state.chapterIndex, pageMode, state.toc.size) {
         if (activity == null || !cfg.volumeKeyPaging) {
             onDispose { }
         } else {
@@ -254,16 +258,14 @@ fun ReadScreen(
                 val up = keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP
                 scope.launch {
                     if (pageMode) {
-                        // 翻页模式：音量键 = 上一页/下一页
-                        val target = if (up) pagerBridge.value - 1 else pagerBridge.value + 1
-                        if (target < 0) {
-                            val idx = state.chapterIndex
-                            if (idx > 0) { anchorChar = Int.MAX_VALUE / 2; goChapter(idx - 1) }
-                        } else if (target > pagerBridge.last.value) {
-                            val idx = state.chapterIndex
-                            if (idx in 0 until state.toc.size - 1) { anchorChar = 0; goChapter(idx + 1) }
-                        } else {
-                            pagerBridge.request(target)
+                        // 翻页模式：音量键 = 上一页/下一页，越过首末页才切章
+                        val idx = state.chapterIndex
+                        when (val step = pagerBridge.step(forward = !up)) {
+                            PagerBridge.Step.PrevChapter ->
+                                if (idx > 0) { anchorChar = Int.MAX_VALUE / 2; goChapter(idx - 1) }
+                            PagerBridge.Step.NextChapter ->
+                                if (idx in 0 until state.toc.size - 1) { anchorChar = 0; goChapter(idx + 1) }
+                            is PagerBridge.Step.Go -> pagerBridge.request(step.page)
                         }
                     } else {
                         // 滚动模式：音量键 = 上/下一屏
@@ -482,6 +484,7 @@ fun ReadScreen(
                     bodySize = bodySize,
                     bodyLine = bodyLine,
                     fg = paper.fg,
+                    bg = paper.bg,
                     initialChar = anchorChar,
                     onPageAnchorChanged = { anchorChar = it },
                     onTogglePanel = { panelOpen = !panelOpen },
@@ -565,7 +568,8 @@ fun ReadScreen(
                                 }
                             }
                         }
-                        .padding(horizontal = 24.dp)
+                        // 和翻页模式共用 cfg.pagePadding —— 「排版 → 页边距」两种模式都要生效
+                        .padding(horizontal = cfg.pagePadding.dp)
                 ) {
                     Spacer(Modifier.height(10.dp))
                     Text(
@@ -681,6 +685,8 @@ private fun PagedReader(
     bodySize: androidx.compose.ui.unit.TextUnit,
     bodyLine: androidx.compose.ui.unit.TextUnit,
     fg: androidx.compose.ui.graphics.Color,
+    /** 页面底色：覆盖/仿真动画里上层页必须不透明，否则会透出下层页。 */
+    bg: androidx.compose.ui.graphics.Color,
     initialChar: Int,
     onPageAnchorChanged: (Int) -> Unit,
     onTogglePanel: () -> Unit,
@@ -693,7 +699,10 @@ private fun PagedReader(
     pagePadding: Int = 24,
     /** 与滚动模式完全一致的排版参数，保证两种模式看起来是一个 App。 */
     style: BodyStyle,
-    /** 翻页动画。`NONE` 才是瞬切，其余走 animateScrollToPage。 */
+    /**
+     * 翻页动画。`NONE` 瞬切；其余走 animateScrollToPage，
+     * 视觉差异由页面上的 graphicsLayer 决定（见 [pageTurnLayer]）。
+     */
     animation: com.ayanami.reader.data.Settings.PageAnimation =
         com.ayanami.reader.data.Settings.PageAnimation.NONE,
     /** 本章插图（翻页模式也要能看）。 */
@@ -719,12 +728,19 @@ private fun PagedReader(
         pageCount = { pages.size.coerceAtLeast(1) }
     )
 
+    // 测量与绘制必须用同一份文本：先做缩进/段距，再分页。
+    // v0.8.1 测量的是裸文本、绘制时才 formatBody，段距插入的空行没算进高度，
+    // 末行会被裁掉。锚点仍以**原文**下标对外，进度文件不受排版设置影响。
+    val body = remember(chapterText, style.indent, style.paragraphSpacingDp) {
+        formatBodyMapped(chapterText, style.indent, style.paragraphSpacingDp)
+    }
+
     // 分页：viewport 变化或排版参数变化时重算
-    LaunchedEffect(chapterText, bodySize, bodyLine, viewport, style) {
+    LaunchedEffect(body, bodySize, bodyLine, viewport, style) {
         val (w, h) = viewport
         if (w <= 0 || h <= 0) return@LaunchedEffect
         pages = ChapterPaginator.paginate(
-            text = chapterText,
+            text = body.text,
             measurer = measurer,
             style = style.textStyle,
             widthPx = w,
@@ -735,10 +751,15 @@ private fun PagedReader(
     // 分页算好之后跳到 initialChar 所在页（切换模式/改字号时保持阅读位置）
     LaunchedEffect(pages, initialChar) {
         if (pages.isEmpty()) return@LaunchedEffect
-        val target = ChapterPaginator.pageOfChar(pages, initialChar)
+        val target = ChapterPaginator.pageOfChar(pages, body.fmtOf(initialChar))
         if (target != pagerState.currentPage) {
             pagerState.scrollToPage(target.coerceIn(0, pages.size - 1))
         }
+    }
+
+    // 真实页数同步给音量键，用来判断「页内翻页」还是「越界切章」
+    LaunchedEffect(bridge, pages) {
+        bridge?.pageCount?.intValue = pages.size.coerceAtLeast(1)
     }
 
     // 外部（音量键）请求跳页 → 这里执行
@@ -754,7 +775,7 @@ private fun PagedReader(
     // 翻页时把当前页的起始字符回报给外层，供进度保存/模式切换
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.currentPage }.collect { p ->
-            pages.getOrNull(p)?.let { onPageAnchorChanged(it.start) }
+            pages.getOrNull(p)?.let { onPageAnchorChanged(body.rawOf(it.start)) }
             // 把真实页号同步回 bridge，下一次音量键才知道从哪起步
             bridge?.reset(p)
         }
@@ -776,7 +797,9 @@ private fun PagedReader(
             val page = pages.getOrNull(pageIndex)
             Box(
                 modifier = Modifier
+                    .pageTurnLayer(pagerState, pageIndex, animation)
                     .fillMaxSize()
+                    .background(bg)
                     .pointerInput(pageIndex) {
                         detectTapGestures { offset: Offset ->
                             val third = size.width / 3f
@@ -824,14 +847,10 @@ private fun PagedReader(
                         Spacer(Modifier.height(14.dp))
                     }
                     Text(
-                        // 排版参数走同一个 style：缩进/字距/字重/字体族全都在里面
-                        text = formatBody(
-                            text = if (page != null) {
-                                ChapterPaginator.textOfPage(chapterText, page)
-                            } else "",
-                            indent = style.indent,
-                            paragraphSpacing = style.paragraphSpacingDp
-                        ),
+                        // 直接切已排版文本：分页时测的就是它，不能再 formatBody 一次
+                        text = if (page != null) {
+                            ChapterPaginator.textOfPage(body.text, page).trimStart('\n')
+                        } else "",
                         style = style.textStyle,
                         color = fg
                     )
@@ -912,8 +931,34 @@ private fun ChapterImages(images: List<String>, chapterTitle: String) {
  * @param paragraphSpacing 段间额外空行对应的「行高倍数」，
  *        0 = 只用一个换行（靠 lineHeight 撑开），越大段落越疏
  */
-internal fun formatBody(text: String, indent: Boolean, paragraphSpacing: Int): String {
-    if (text.isEmpty()) return text
+internal fun formatBody(text: String, indent: Boolean, paragraphSpacing: Int): String =
+    formatBodyMapped(text, indent, paragraphSpacing).text
+
+/**
+ * [formatBody] 的结果 + 「排版后下标 → 原文下标」映射。
+ *
+ * 翻页模式要对排版后的文本分页，但进度、模式切换用的锚点是原文下标，
+ * 两边必须能互转，否则切模式/改段距会跳位置。
+ */
+internal class FormattedBody(val text: String, private val fmtToRaw: IntArray) {
+    /** 排版后下标 → 原文下标。 */
+    fun rawOf(fmt: Int): Int = fmtToRaw[fmt.coerceIn(0, fmtToRaw.size - 1)]
+
+    /** 原文下标 → 第一个不早于它的排版后下标。 */
+    fun fmtOf(raw: Int): Int {
+        var lo = 0
+        var hi = fmtToRaw.size - 1
+        if (raw >= fmtToRaw[hi]) return hi
+        while (lo < hi) {
+            val mid = (lo + hi) ushr 1
+            if (fmtToRaw[mid] < raw) lo = mid + 1 else hi = mid
+        }
+        return lo
+    }
+}
+
+internal fun formatBodyMapped(text: String, indent: Boolean, paragraphSpacing: Int): FormattedBody {
+    if (text.isEmpty()) return FormattedBody(text, intArrayOf(0))
     // 段距换算成额外的换行数：每 8 单位 ≈ 半行
     val extraBreaks = when {
         paragraphSpacing <= 0 -> 0
@@ -924,12 +969,64 @@ internal fun formatBody(text: String, indent: Boolean, paragraphSpacing: Int): S
     }
     val sep = "\n" + "\n".repeat(extraBreaks)
 
-    return text.split('\n')
-        .joinToString(sep) { line ->
-            when {
-                line.isBlank() -> ""
-                indent -> "　　" + line.trimStart()
-                else -> line
+    val out = StringBuilder(text.length + text.length / 8)
+    val map = ArrayList<Int>(text.length + text.length / 8 + 1)
+    var pos = 0
+    text.split('\n').forEachIndexed { i, line ->
+        if (i > 0) repeat(sep.length) { out.append('\n'); map.add(pos - 1) }
+        when {
+            line.isBlank() -> Unit
+            indent -> {
+                val trimmed = line.trimStart()
+                val lead = line.length - trimmed.length
+                out.append("　　"); map.add(pos); map.add(pos)
+                trimmed.forEachIndexed { k, c -> out.append(c); map.add(pos + lead + k) }
+            }
+            else -> line.forEachIndexed { k, c -> out.append(c); map.add(pos + k) }
+        }
+        pos += line.length + 1
+    }
+    map.add(text.length)
+    return FormattedBody(out.toString(), map.toIntArray())
+}
+
+/**
+ * 翻页动画的视觉差异。
+ *
+ * HorizontalPager 本身只会平移；覆盖/仿真靠 graphicsLayer 改写每页的变换：
+ * - 覆盖：下标较小的那页（翻走的或翻回来的）在上层随手指滑动并带阴影，另一页原地不动；
+ * - 仿真：上层页绕左边缘做 3D 翻转，下层页原地不动；
+ * - 平移 / 无动画：不改写。
+ *
+ * `offset > 0` 的页就是下标较小、位于上层的那一页。
+ */
+private fun Modifier.pageTurnLayer(
+    pagerState: androidx.compose.foundation.pager.PagerState,
+    pageIndex: Int,
+    animation: com.ayanami.reader.data.Settings.PageAnimation
+): Modifier {
+    if (animation != com.ayanami.reader.data.Settings.PageAnimation.COVER &&
+        animation != com.ayanami.reader.data.Settings.PageAnimation.SIMULATION
+    ) return this
+    return this
+        // 上层页 = offset > 0 的那一页。currentPage 过半会切换，不能只看下标
+        .zIndex(
+            if ((pagerState.currentPage - pageIndex) + pagerState.currentPageOffsetFraction > 0f) 1f else 0f
+        )
+        .graphicsLayer {
+            val offset = (pagerState.currentPage - pageIndex) + pagerState.currentPageOffsetFraction
+            if (offset <= 0f) {
+                // 下层页：抵消 Pager 的平移，钉在原地
+                translationX = offset * size.width
+            } else if (animation == com.ayanami.reader.data.Settings.PageAnimation.COVER) {
+                shadowElevation = 16f
+            } else {
+                // 抵消平移后绕左边缘翻转：0 → 平铺，1 → 翻过 90° 消失
+                translationX = offset * size.width
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+                cameraDistance = 12f * density
+                rotationY = -90f * offset.coerceAtMost(1f)
+                shadowElevation = 16f
             }
         }
 }

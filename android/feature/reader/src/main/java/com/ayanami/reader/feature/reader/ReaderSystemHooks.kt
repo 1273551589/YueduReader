@@ -71,6 +71,14 @@ internal fun scrollPageHeight(scroll: ScrollState, view: View): Float =
 internal class PagerBridge(initial: Int = 0) {
     val last = mutableIntStateOf(initial)
 
+    /**
+     * 本章真实总页数，由 PagedReader 在分页结果更新时同步。
+     *
+     * v0.8.1 用 `last` 同时当「当前页」和「末页」，`value + 1 > last` 恒成立，
+     * 音量下键永远被判成越界 → 直接切下一章，页内翻页成了死代码。
+     */
+    val pageCount = mutableIntStateOf(1)
+
     /** 当前目标页（可读）。 */
     val value: Int get() = last.intValue
 
@@ -81,5 +89,22 @@ internal class PagerBridge(initial: Int = 0) {
 
     fun reset(page: Int) {
         last.intValue = page
+    }
+
+    /** 音量键一次按下的去向。 */
+    sealed interface Step {
+        data object PrevChapter : Step
+        data object NextChapter : Step
+        data class Go(val page: Int) : Step
+    }
+
+    /** 从当前目标页往前/往后走一步：页内就翻页，越过首末页才切章。 */
+    fun step(forward: Boolean): Step {
+        val target = if (forward) value + 1 else value - 1
+        return when {
+            target < 0 -> Step.PrevChapter
+            target >= pageCount.intValue.coerceAtLeast(1) -> Step.NextChapter
+            else -> Step.Go(target)
+        }
     }
 }
