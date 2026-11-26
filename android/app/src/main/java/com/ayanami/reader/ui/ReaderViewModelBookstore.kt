@@ -21,17 +21,43 @@ import kotlinx.coroutines.withContext
 /** 当前 R18 开关（UI 会读它决定显示哪些入口）。 */
 val ReaderViewModel.adultEnabled: Boolean get() = settings.adultEnabled
 
-/** 改 R18 开关并立刻刷新书城可见性。 */
+/**
+ * 改 R18 开关并让书城跟着变。
+ *
+ * ### 两个方向不对称，是有原因的
+ *
+ * - **关掉**：只需把内存里的成人书剔掉。因为它本来就在列表里，
+ *   移除是纯本地操作，立刻生效，不用发请求。
+ * - **打开**：必须**重新加载**。成人书从来没被拉进列表过 ——
+ *   `loadPage(adultOn = false)` 在抓取阶段就把它们 `continue` 掉了，
+ *   库里根本没有这些数据。只改筛选条件是筛不出来的。
+ *
+ * v0.7.x 只处理了「关掉」那一半，于是用户打开 R18 后看不到任何变化，
+ * 以为开关坏了（实测确实如此，见 docs/screenshots/v080）。
+ *
+ * 重新加载放在这里而不是靠用户去点「刷新」，因为这是开关的直接语义：
+ * 打开一秒后就该有内容，而不是「你得再手动刷一下」。
+ */
 fun ReaderViewModel.setAdultEnabled(enabled: Boolean) {
+    val changed = settings.adultEnabled != enabled
     settings.adultEnabled = enabled
-    // 关掉时把已加载的成人书剔除，避免"关了还能看到"的错觉
+
     if (!enabled) {
+        // 关掉时把已加载的成人书剔除，避免"关了还能看到"的错觉
         bookstoreState.allBooks = bookstoreState.allBooks.filterNot { it.classification.isAdult }
         if (bookstoreState.rating == "ADULT") bookstoreState.rating = "ALL"
         if (bookstoreState.genre == "ADULT") bookstoreState.genre = "ALL"
+        if (bookstoreState.adultSubGenre != null) bookstoreState.adultSubGenre = null
     }
-    // 让 Compose 感知设置变化
+
+    // 让 Compose 感知设置变化（书城派生状态、`adultEnabled` 读取器都依赖它）
     notifySettingsChanged()
+
+    // 打开时重拉 —— 成人书需要真的去源站抓一遍
+    if (enabled && changed) {
+        bookstoreEngine.reset()
+        loadBookstore(force = true)
+    }
 }
 
 /**
@@ -53,8 +79,21 @@ fun ReaderViewModel.loadBookstore(force: Boolean = false) {
     bookstoreState.errors = emptyList()
     viewModelScope.launch {
         // ---- 1) 快照垫底 ----
+        //
+        // ⚠️ R18 关闭时**不使用快照垫首屏**。
+        //
+        // 理由：快照是上次聚合的结果，而上次可能是在 R18 开着的情况下生成的。
+        // 就算 `load()` 里已经按 isAdult 过了一遍，旧格式快照缺 sourceGroups
+        // 时那层过滤也会失灵 —— 一本来自 R18 源、书名正常的书会直接出现在
+        // 全年龄列表里，用户点进去就是黄色内容。这是最严重的产品事故，
+        // 代价只是一次首屏多等 2 秒。宁可慢，不接受漏。
+        val adultOn = adultEnabled
         val snapshot = withContext(Dispatchers.IO) {
-            com.ayanami.reader.core.bookstore.BookstoreSnapshot.load(repo.cacheDir)
+            if (!adultOn) null
+            else com.ayanami.reader.core.bookstore.BookstoreSnapshot.load(
+                dir = repo.cacheDir,
+                adultOn = true
+            )
         }
         if (snapshot != null && bookstoreState.allBooks.isEmpty()) {
             bookstoreState.setBooks(snapshot.books, true)
@@ -88,7 +127,16 @@ fun ReaderViewModel.loadBookstore(force: Boolean = false) {
                 firstPage = true
             )
             if (p.books.isNotEmpty()) {
-                com.ayanami.reader.core.bookstore.BookstoreSnapshot.save(repo.cacheDir, p.books)
+                // 源分组必须跟着快照落盘 —— 恢复时要靠它把 R18 源的书标成成人向。
+                com.ayanami.reader.core.bookstore.BookstoreSnapshot.save(
+                    dir = repo.cacheDir,
+                    books = p.books,
+                    sourceGroups = usable.mapNotNull { st ->
+                        st.source.bookSourceGroup
+                            ?.takeIf { it.isNotBlank() }
+                            ?.let { st.source.bookSourceUrl to it }
+                    }.toMap()
+                )
             }
             p
         }

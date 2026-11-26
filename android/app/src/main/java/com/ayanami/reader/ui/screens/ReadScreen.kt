@@ -64,6 +64,7 @@ import com.ayanami.reader.ui.loadRecentReading
 import com.ayanami.reader.ui.components.EmptyHint
 import com.ayanami.reader.ui.reader.ChapterPaginator
 import com.ayanami.reader.ui.reader.ReaderQuickPanel
+import com.ayanami.reader.ui.reader.ScrollAnchor
 import com.ayanami.reader.ui.reader.readerPaper
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
@@ -128,21 +129,63 @@ fun ReadScreen(
     // 当前章内锚点（字符下标）—— 切换模式时用它保持位置
     var anchorChar by remember { mutableIntStateOf(0) }
 
+    /**
+     * [anchorChar] 属于哪一章（章节 url）。
+     *
+     * 换章时它和 anchorChar 不同步：副作用里的 LaunchedEffect 执行顺序
+     * 不保证，保存用的那个可能先跑到。用它做守卫，锚点没更新到新章就
+     * 拒绝写盘 —— 否则会把上一章的位置错记成新章的。
+     */
+    var anchorOwnedBy by remember { mutableStateOf<String?>(null) }
+
     // ---------------- 精准进度恢复 ----------------
     // 打开一章时，如果设置里允许恢复，就把锚点设回上次的字符位置。
     // 只在 chapter 真正变化时跑，不能每帧都跑（会覆盖用户的翻页）。
+    //
+    // 读的是 `charOffset` —— 磁盘上只存字符下标，不存页码也不存像素。
+    //
+    // ⚠️ 必须同时记住「这个锚点属于哪一章」。
+    // 换章时 anchorChar 还留着上一章的值，而保存 effect 可能比这个
+    // 恢复 effect 先跑到 —— 会把上一章的偏移当成新章的位置写进磁盘，
+    // 下一章一打开就跳到错误位置。用所属章节做守卫才是安全的。
     LaunchedEffect(chapter?.url, cfg.restoreProgress) {
+        val url = chapter?.url ?: return@LaunchedEffect
         val book = state.openedBook ?: return@LaunchedEffect
-        val saved = vm.repo.loadProgressOf(book.bookUrl) ?: return@LaunchedEffect
-        if (!cfg.restoreProgress) {
+        val saved = vm.repo.loadProgressOf(book.bookUrl)
+        if (!cfg.restoreProgress || saved == null) {
             anchorChar = 0
+            anchorOwnedBy = url
             return@LaunchedEffect
         }
         // 章节对得上才恢复页内位置（否则说明是用户主动跳章）
-        if (saved.chapterIndex == state.chapterIndex) {
-            anchorChar = saved.scrollOffset.coerceAtLeast(0)
+        anchorChar = if (saved.chapterIndex == state.chapterIndex) {
+            saved.charOffset.coerceAtLeast(0)
         } else {
-            anchorChar = 0
+            0
+        }
+        anchorOwnedBy = url
+    }
+
+    // 滚动模式下把字符锚点换算成像素位置还原。
+    //
+    // 必须等布局测完（scroll.maxValue > 0）才能换算，否则比例分母是 0。
+    // ⚠️ 每章只能还原一次：`scroll.maxValue` 会在插图加载完、系统字体变化时
+    // 二次触发这个 effect，没有一次性守卫的话用户往下滚着读，
+    // 一张图加载完就把人弹回章节开头 —— 非常恼人。
+    var restoredForChapter by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(anchorChar, pageMode, chapter?.url, scroll.maxValue) {
+        if (pageMode || chapter == null) return@LaunchedEffect
+        if (restoredForChapter == chapter.url) return@LaunchedEffect
+        if (scroll.maxValue <= 0) return@LaunchedEffect
+        restoredForChapter = chapter.url
+        if (anchorChar <= 0) return@LaunchedEffect
+        val target = ScrollAnchor.charToPixels(
+            charOffset = anchorChar,
+            charCount = chapter.text.length,
+            scrollRange = scroll.maxValue
+        )
+        if (target > 0 && kotlin.math.abs(scroll.value - target) > 8) {
+            scroll.scrollTo(target)
         }
     }
 
@@ -150,26 +193,36 @@ fun ReadScreen(
     // ⚠️ 不能把 `scroll.value` 直接当 LaunchedEffect 的 key ——
     // 滚动时它每帧都变，那等于每帧写一次 JSON 文件（实测卡到掉帧）。
     // 用 snapshotFlow + debounce，手指停下来 400ms 才写一次。
+    //
+    // 两种模式都存**字符下标**：
+    // - 翻页模式：anchorChar 就是当前页起始字符，直接用
+    // - 滚动模式：把像素按比例换算成字符（ScrollAnchor），
+    //   这样换字号/换屏宽之后恢复位置仍然对得上
     LaunchedEffect(chapter?.url, pageMode, anchorChar) {
         val book = state.openedBook ?: return@LaunchedEffect
         if (chapter == null) return@LaunchedEffect
-        val save: (Int) -> Unit = { anchor ->
+        // 锚点还没为这一章就绪（换章瞬间）→ 一个字都不许写，
+        // 否则会把上一章的位置存成新章的进度
+        if (anchorOwnedBy != chapter.url) return@LaunchedEffect
+        val textLen = chapter.text.length
+        val save: (Int) -> Unit = { charOffset ->
             vm.repo.saveProgress(
                 bookUrl = book.bookUrl,
                 chapterIndex = state.chapterIndex,
                 chapterTitle = chapter.title,
                 bookName = book.name,
-                pageIndex = if (pageMode) -1 else -1,
-                scrollOffset = if (pageMode) anchor else scroll.value
+                charOffset = charOffset
             )
             vm.loadRecentReading()
         }
         if (pageMode) {
             save(anchorChar)
         } else {
-            snapshotFlow { scroll.value }
+            snapshotFlow { scroll.value to scroll.maxValue }
                 .debounce(400)
-                .collect { save(0) }
+                .collect { (px, range) ->
+                    save(ScrollAnchor.pixelsToChar(px, textLen, range))
+                }
         }
     }
 

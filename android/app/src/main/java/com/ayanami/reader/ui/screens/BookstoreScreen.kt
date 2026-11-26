@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ayanami.reader.core.bookstore.BookstoreEngine
+import com.ayanami.reader.core.classify.BookClassifier
 import com.ayanami.reader.data.Settings
 import com.ayanami.reader.ui.BookCatalog
 import com.ayanami.reader.ui.BookstoreState
@@ -84,9 +85,10 @@ fun BookstoreScreen(
     LaunchedEffect(Unit) { vm.loadBookstore() }
 
     val listState = rememberLazyListState()
-    val visible = remember(bs.allBooks, bs.genre, bs.rating, bs.sourceFilter, bs.sort, adultOn) {
-        bs.visible(vm.bookstoreEngine, adultOn)
-    }
+    // ⚠️ 不要再写成 remember(一堆筛选字段) { ... }。
+    // v0.7.x 就是这样漏掉了 adultSubGenre，导致「点母子胶囊列表不动」。
+    // bs.visible 是 derivedStateOf，筛选条件增删都不会漏 key。
+    val visible = bs.visible
 
     // 滚到倒数第 6 个时预加载下一页 —— 用户不会看到加载停顿
     LaunchedEffect(listState, bs.hasMore) {
@@ -330,12 +332,58 @@ private fun StoreBookRow(book: BookstoreEngine.StoreBook, onClick: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                // 来源徽标：**必须是独立视觉**，和分类标签区分开。
+                // 用户看到「这本是哪来的」才能判断可信度、决定要不要换源。
+                // 多源同书时显示主源 + 「+N」，让「还有别处能读」一眼可见。
+                val originLabel = b.originName.ifBlank { "未知书源" }
+                val extraOrigins = book.switchableOrigins.size
+                SourceChip(
+                    text = if (extraOrigins > 0) "$originLabel +$extraOrigins" else originLabel,
+                    color = t.accent
+                )
                 // 分类 Tag（本地算出来的，不是书源标的）
                 TagChip(cls.genre.label, t.primary)
-                cls.tags.take(1).forEach { TagChip(it, t.textSecondary) }
-                if (cls.isAdult) TagChip("成人向", Color(0xFFB0468C))
+                // 成人向徽标只在主分类**不是**成人向时补一个 ——
+                // 否则卡片上会连着出现两个「成人向」，看起来像 bug。
+                if (cls.isAdult && cls.genre != BookClassifier.Genre.ADULT) {
+                    TagChip("成人向", Color(0xFFB0468C))
+                }
             }
         }
+    }
+}
+
+/**
+ * 书源徽标。
+ *
+ * 和 [TagChip] 长得不一样是**故意的**：分类是本地算的判断，
+ * 源名是事实。视觉上混在一起，用户会以为「SF轻小说」也是个分类。
+ * 这里用实心描边 + 前缀符号来区分。
+ */
+@Composable
+private fun SourceChip(text: String, color: Color) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(4.dp))
+            .background(color.copy(alpha = 0.10f))
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            "源",
+            fontSize = 9.sp,
+            color = color.copy(alpha = 0.75f),
+            fontWeight = FontWeight.SemiBold
+        )
+        Spacer(Modifier.width(3.dp))
+        Text(
+            text,
+            fontSize = 10.sp,
+            color = color,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

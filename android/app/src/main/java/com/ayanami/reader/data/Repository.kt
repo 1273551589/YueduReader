@@ -130,19 +130,32 @@ class Repository(private val context: Context) {
      *
      * @param bookName 书名。**必须带**，否则书架「最近阅读」只能显示 URL 尾巴，
      *   用户根本认不出是哪本书。旧版本没存这个字段，所以读侧做了兜底。
-     * @param pageIndex 章内页码（翻页模式）。滚动模式填 -1。
-     * @param scrollOffset 章内滚动像素（滚动模式）。翻页模式填 0。
+     * @param charOffset **章内字符偏移**（不是像素、不是页码）。
      *
-     * 为什么页内位置也要存：只记章节的话，一章 8000 字读到 90% 再退出，
-     * 回来还是从章首开始 —— 用户得再翻十几页。这是"精准恢复"的核心。
+     * ### 为什么只有字符偏移，既没有页码也没有像素
+     *
+     * v0.7.x 有两个字段在互相打架：
+     * - `pageIndex` 调用方写的是 `if (pageMode) -1 else -1` —— 恒为 -1，
+     *   恢复逻辑也从不读它。**从没生效过的死字段**。
+     * - `scrollOffset` 在滚动模式下存的是**像素**（`scroll.value`），
+     *   在翻页模式下存的是**字符下标**（`page.start`）。同一个键两种语义，
+     *   而读侧一律当字符下标用 → 滚动模式下「恢复位置」实际上是个随机数。
+     *
+     * 现在统一成字符偏移：
+     * - 翻页模式：当前页起始字符（`ChapterPaginator.Page.start`）
+     * - 滚动模式：由「滚动像素 → 可见行 → 字符下标」反算（见 `ReaderChrome` 的换算）
+     *
+     * 为什么不用页码：页码是排版产物，字号/行距/屏宽一改立刻失效；
+     * 字符下标跨排版稳定，才是能落盘的东西。
+     *
+     * 旧文件里的 `"page"` 字段忽略、不迁移。
      */
     fun saveProgress(
         bookUrl: String,
         chapterIndex: Int,
         chapterTitle: String,
         bookName: String = "",
-        pageIndex: Int = -1,
-        scrollOffset: Int = 0
+        charOffset: Int = 0
     ) {
         val map = loadProgress()
         map[bookUrl] = mapOf(
@@ -150,19 +163,24 @@ class Repository(private val context: Context) {
             "title" to chapterTitle,
             "name" to bookName,
             "time" to System.currentTimeMillis(),
-            "page" to pageIndex,
-            "offset" to scrollOffset
+            // 键名保留 "offset"：旧版本写的就是它，只是语义从「像素或字符」收紧成「字符」。
+            "offset" to charOffset
         )
         progressFile.writeText(gson.toJson(map))
     }
 
-    /** 单本书的进度快照。读不出来时各字段给安全默认值。 */
+    /**
+     * 单本书的进度快照。读不出来时各字段给安全默认值。
+     *
+     * `pageIndex` 已移除（见 [saveProgress] 的说明）。旧文件里的 `"page"`
+     * 字段存在也不读 —— 那个值从来不是真实的页码。
+     */
     data class Progress(
         val chapterIndex: Int = 0,
         val chapterTitle: String = "",
         val bookName: String = "",
-        val pageIndex: Int = -1,
-        val scrollOffset: Int = 0,
+        /** 章内字符偏移（翻页模式下即当前页起始字符）。 */
+        val charOffset: Int = 0,
         val updatedAt: Long = 0L
     )
 
@@ -173,8 +191,7 @@ class Repository(private val context: Context) {
             chapterIndex = (m["index"] as? Number)?.toInt() ?: 0,
             chapterTitle = (m["title"] as? String) ?: "",
             bookName = (m["name"] as? String) ?: "",
-            pageIndex = (m["page"] as? Number)?.toInt() ?: -1,
-            scrollOffset = (m["offset"] as? Number)?.toInt() ?: 0,
+            charOffset = (m["offset"] as? Number)?.toInt() ?: 0,
             updatedAt = (m["time"] as? Number)?.toLong() ?: 0L
         )
     }

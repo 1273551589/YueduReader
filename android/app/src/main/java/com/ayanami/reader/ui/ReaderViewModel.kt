@@ -144,13 +144,6 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
      */
     var searchKeywordBridge by androidx.compose.runtime.mutableStateOf("")
 
-    /** 书城页 UI 状态。 */
-    val bookstoreState = BookstoreState().also {
-        it.genre = settings.bookstoreGenre
-        it.rating = settings.contentRating
-        it.sort = settings.sortMode.name
-    }
-
     /**
      * 设置变更计数 —— 用于让 Compose 感知 `SharedPreferences` 的变化。
      *
@@ -158,6 +151,27 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
      * 用一个自增的 Compose state 当"信号"，UI 读它就能正确刷新。
      */
     private val settingsRevisionState = androidx.compose.runtime.mutableStateOf(0)
+
+    /**
+     * 书城页 UI 状态。
+     *
+     * 两个依赖都用 lambda 延迟读：
+     * - `engine` 是因为它在本类里声明更早但被这里引用，延迟到调用时更稳；
+     * - `adultOn` **必须先读 [settingsRevisionState]**，否则 R18 开关切换
+     *   不会让派生状态失效（SharedPreferences 不是快照状态），
+     *   列表就会停在旧结果上。
+     */
+    val bookstoreState = BookstoreState(
+        engine = { bookstoreEngine },
+        adultOn = {
+            settingsRevisionState.value          // 建立快照依赖，R18 改了要重算
+            settings.adultEnabled
+        }
+    ).also {
+        it.genre = settings.bookstoreGenre
+        it.rating = settings.contentRating
+        it.sort = settings.sortMode.name
+    }
 
     fun settingsTick(): Int = settingsRevisionState.value
 

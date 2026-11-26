@@ -36,7 +36,23 @@ object BookstoreSnapshot {
     /** 落盘形态。字段命名保持精简，减小文件体积。 */
     internal data class Payload(
         val savedAt: Long = 0,
-        val books: List<SearchBook> = emptyList()
+        val books: List<SearchBook> = emptyList(),
+        /**
+         * `bookSourceUrl → bookSourceGroup` 快照。
+         *
+         * ### 为什么必须有这个字段
+         *
+         * 分类是恢复时现算的，而 `BookClassifier.classify()` 判定成人向
+         * **依赖 `sourceGroup`**：分组叫「R18」的源，它出的书整源都算成人。
+         * v0.7.x 的快照没有存源分组 → 恢复时 `sourceGroup = null` →
+         * `isAdult` 变 false → **成人书漏进全年龄列表**。
+         *
+         * 光靠书名词库是挡不住的（分类标签是「玄幻」的书照样可能出自 R18 源），
+         * 所以分组必须跟着快照一起落盘。
+         *
+         * 默认空 map：旧版本快照能正常读出来（走兜底策略，见 [load]）。
+         */
+        val sourceGroups: Map<String, String> = emptyMap()
     )
 
     /** 一份可用的快照。 */
@@ -50,12 +66,23 @@ object BookstoreSnapshot {
 
     fun file(dir: File): File = File(dir, "bookstoreSnapshot.json")
 
-    /** 保存。失败静默 —— 缓存坏了不该影响主流程。 */
-    fun save(dir: File, books: List<BookstoreEngine.StoreBook>) {
+    /**
+     * 保存。失败静默 —— 缓存坏了不该影响主流程。
+     *
+     * @param sourceGroups 当前参与聚合的 `bookSourceUrl → bookSourceGroup`。
+     *   **必须传**，否则快照恢复后 R18 判定会退回「只看书名词库」，
+     *   从 R18 源来的正常书名书籍会漏进全年龄列表。
+     */
+    fun save(
+        dir: File,
+        books: List<BookstoreEngine.StoreBook>,
+        sourceGroups: Map<String, String> = emptyMap()
+    ) {
         runCatching {
             val payload = Payload(
                 savedAt = System.currentTimeMillis(),
-                books = books.map { it.book }
+                books = books.map { it.book },
+                sourceGroups = sourceGroups.filterValues { it.isNotBlank() }
             )
             file(dir).writeText(LenientJson.lenient.toJson(payload))
         }
@@ -66,8 +93,17 @@ object BookstoreSnapshot {
      *
      * @param allowStale 是否接受过期快照。冷启动垫首屏用 true（有总比没有好），
      *   判断「要不要刷新」用 [Snapshot.isFresh]。
+     * @param adultOn 当前 R18 开关。**这是安全闸门**：
+     *   - `true` → 正常恢复，源分组会把 R18 书籍正确标成成人向
+     *   - `false` → 恢复结果会再次按 `isAdult` 硬过滤一遍。
+     *     旧版本快照（没有 [Payload.sourceGroups]）在关闭 R18 时
+     *     无法可靠判定来源，宁可少显示也不漏 —— 由调用方决定要不要垫首屏。
      */
-    fun load(dir: File, allowStale: Boolean = true): Snapshot? {
+    fun load(
+        dir: File,
+        allowStale: Boolean = true,
+        adultOn: Boolean = true
+    ): Snapshot? {
         val f = file(dir)
         if (!f.exists()) return null
         val payload = runCatching {
@@ -75,7 +111,13 @@ object BookstoreSnapshot {
         }.getOrNull() ?: return null
         if (payload.books.isEmpty()) return null
 
-        val snap = Snapshot(payload.books.map { it.toStoreBook() }, payload.savedAt)
+        var restored = payload.books.map { it.toStoreBook(payload.sourceGroups) }
+        // 关着 R18 就再挡一次。正常快照里的成人书已经带 isAdult=true，
+        // 这条过滤是给「旧格式快照 / 分组信息缺失」兜底的。
+        if (!adultOn) restored = restored.filterNot { it.classification.isAdult }
+        if (restored.isEmpty()) return null
+
+        val snap = Snapshot(restored, payload.savedAt)
         if (!allowStale && !snap.isFresh) return null
         return snap
     }
@@ -84,15 +126,22 @@ object BookstoreSnapshot {
         runCatching { file(dir).delete() }
     }
 
-    /** 快照里的书是裸 [SearchBook]，分类现算。 */
-    private fun SearchBook.toStoreBook(): BookstoreEngine.StoreBook =
+    /**
+     * 快照里的书是裸 [SearchBook]，分类现算。
+     *
+     * @param sourceGroups 恢复 `sourceGroup` —— 少了它 R18 源的书会被判成非成人。
+     */
+    private fun SearchBook.toStoreBook(
+        sourceGroups: Map<String, String> = emptyMap()
+    ): BookstoreEngine.StoreBook =
         BookstoreEngine.StoreBook(
             book = this,
             classification = BookClassifier.classify(
                 name = name,
                 author = author,
                 intro = intro,
-                kindRaw = kind
+                kindRaw = kind,
+                sourceGroup = sourceGroups[origin]
             ),
             categoryHint = ""
         )
