@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -193,6 +194,8 @@ private fun HomeWithTabs(
                         NavigationBarItem(
                             selected = current == tab.id,
                             onClick = { currentTab.value = tab.id },
+                            // testTag 给 NavigationSmokeTest 定位用（「搜索」同时是 Tab 和书架卡片）
+                            modifier = Modifier.testTag("tab_${tab.id}"),
                             icon = { Icon(iconFor(tab.icon), contentDescription = tab.label) },
                             label = { Text(tab.label) },
                             colors = NavigationBarItemDefaults.colors(

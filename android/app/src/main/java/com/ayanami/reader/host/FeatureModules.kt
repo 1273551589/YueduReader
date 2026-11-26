@@ -42,7 +42,6 @@ object Routes {
     const val SOURCES = "sources"
     const val SETTINGS = "settings"
     const val MODS = "mods"
-    const val HISTORY = "history"
     const val PIXIV_ARTIST = "pixivArtist"
     const val PIXIV_VIEWER = "pixivViewer"
 }

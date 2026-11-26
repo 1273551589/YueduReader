@@ -1,6 +1,7 @@
 package com.ayanami.reader.feature.shelf
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -480,6 +481,7 @@ private fun EntryCard(
     val t = LocalReaderTokens.current
     Column(
         modifier = modifier
+            .testTag("entry_$title")
             .clip(RoundedCornerShape(12.dp))
             .background(CardTint)
             .clickable(onClick = onClick)
