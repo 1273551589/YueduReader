@@ -1,0 +1,76 @@
+# STEP-LEDGER — 步骤账本（1.8-G）
+
+> 每个步骤一行。模块收尾的 1.5 报告必须引用本文件。
+> 规则：**未经 Reviewer 判 PASS / CONDITIONAL-PASS 的步骤，不得在报告里写"完成 / 修好 / 已验证"**。
+> `CONDITIONAL-PASS` 可以在下一列登记欠账，但同一句必须披露欠账项与还款里程碑。
+
+## 字段
+
+| 字段 | 含义 |
+|---|---|
+| Step | 步骤编号 |
+| Name | 步骤名 |
+| Baseline sha | 步骤开始前的 `git rev-parse HEAD`（回滚锚点） |
+| Implementer | 实施会话 ID |
+| Rounds | 该步骤跑了几轮（含 FAIL 返工） |
+| Reviewer | 审核会话 ID（**必须是新会话，不得 resume 实施者**） |
+| Verdict | PASS / CONDITIONAL-PASS / FAIL |
+| Evidence | 命令 / 截图 / 日志路径 |
+| Time | 完成时间 |
+
+## 账本
+
+| Step | Name | Baseline sha | Implementer | Rounds | Reviewer | Verdict | Evidence | Time |
+|---|---|---|---|---|---|---|---|---|
+| M0-S1 | 解压 + SHA-256 + LICENSE/NOTICE/THIRD_PARTY + legacy tag/branch | `fb77d5bb` | developer | 2（第 1 次无工具权限，重派） | reviewer-m0s1-2026-11-27-a | **CONDITIONAL-PASS**（阻塞 0 / 非阻塞 8） | `docs/parity/steps/M0-S1-evidence.md` | 2026-11-27 03:51 |
+| M0-S1b | 还 M0-S1 欠账（证据补齐 + THIRD_PARTY 版本 + 提交） | `fb77d5bb` | developer | 1 | pending independent review | pending | `docs/parity/steps/M0-S1-evidence.md` | 2026-11-27 03:54 CST |
+| M0-S2 | 编译并安装 Legado 模版（oracle）到模拟器 | | | | | | | |
+| M0-S3 | 复制 Legado 内核，跑通 导入书源→搜索→详情→目录→正文 | | | | | | | |
+| M0-S4 | `:core:design` 设计令牌 + 组件库 + Design Gallery | | | | | | | |
+| M0-S5 | 宿主 + 模块注册表 + 悬浮底栏 + 路由注册测试 | | | | | | | |
+| M0-S6 | 书架 / 历史 / 书源管理 / 设置 | | | | | | | |
+| M0-S7 | 阅读器（AndroidView ReadView + Compose 菜单 + 3×3 点击区 + 首启引导） | | | | | | | |
+| M0-S8 | 体检 + 后台巡检 + 43 源回归台账 | | | | | | | |
+| M0-S9 | 最小 MOD SDK + 示例 MOD | | | | | | | |
+| M0-S10 | 模块级审计（1.7）+ 发布产物 | | | | | | | |
+
+## 欠账登记（非阻塞项，必须写明还款里程碑）
+
+| 步骤 | 欠账项 | 登记时间 | 还款里程碑 | 已还 |
+|---|---|---|---|---|
+| M0-S1 | ① 证据文件缺整树 `1675` 与 zip 交叉验证留痕 | 2026-11-27 03:51 | M0-S1b（立即） | ✅ |
+| M0-S1 | ② 证据文件仍写着已作废的「≥1900 → FAIL」断言 | 2026-11-27 03:51 | M0-S1b（立即） | ✅ |
+| M0-S1 | ③ `THIRD_PARTY.md` 25 行里 17 行版本列写 `manifest-pinned`，未填快照里现成的真实版本 | 2026-11-27 03:51 | M0-S1b（立即） | ✅ |
+| M0-S1 | ④ `THIRD_PARTY.md` Rhino fork 来源链接指向 `HtmlUnit/rhino`，实际 packaging 为 `mgz0227/htmlunit-core-js@3eb5071` + `mgz0227/htmlunit-rhino-fork@76460c0`；且漏列 Apache-2.0 | 2026-11-27 03:51 | M0-S1b（立即） | ✅ |
+| M0-S1 | ⑤ `security_sources.json` 未列入（属资源非库，判定为非缺陷，仅提示） | 2026-11-27 03:51 | 无需还款（争议项，按字面「关键库」不成立） | — |
+| M0-S1 | ⑥ 全部产物未提交；`STEP-LEDGER.md` 的 M0-S1 行未闭合，归档以「未提交+全暂存」交接有被打断风险 | 2026-11-27 03:51 | M0-S1b（立即） | ✅ |
+| M0-S1 | ⑦ 证据未留 `git status` 的 rename 原文（C6 明确要求） | 2026-11-27 03:51 | M0-S1b（立即） | ✅ |
+| M0-S1 | ⑧ 「既定约定」的环境项（adb / SDK 写权限 / JDK21 路径 / 网络四项）无实测留痕 | 2026-11-27 03:51 | M0-S1b（立即） | ✅ |
+
+## 阻塞缺陷定义（**穷举，不得扩大或缩小**，1.8-B）
+
+任一条即阻塞：
+
+1. 违反 Part 1 任何条款（1.2 移植方法 / 1.3 legacy 处理 / 1.4 工程纪律 / 1.7 假开关审计）。
+2. 本步骤任何一条验收标准未达成 —— 含"部分达成"和"只在一种模式下达成"。
+3. 假开关 / 空实现（`onClick = {}`）/ 死点击 / 存而不读的字段 / 行为完全相同的枚举分支。
+4. **缺证据**：① 没有对应证据却说"完成 / 修好 / 已验证"；② 1.4-3 要求的三项命令证据（`clean testDebugUnitTest` 的 XML 汇总、`assembleRelease`、前后截图）缺失，或用转述代替原文粘贴。
+5. 构建失败、测试红（含只在重跑时才绿）、崩溃、ANR、依赖方向断裂。
+6. 两个模版之外的代码或设计；白名单外改了文件且未登记。
+7. 既有行为回归或用户数据丢失（书源 / 阅读进度 / 设置）。
+8. 验收标准本身不可度量，或与模版源码矛盾（`SPEC-DEFECT`）。
+
+**只允许这些算非阻塞**：措辞与注释、命名与代码风格、不影响验收的 UX 打磨建议、性能建议、**业主明确确认过的 `DEFERRED`**。其余全部阻塞 —— **"功能不对"永远不能改写成"改进建议"**。
+
+## 反模式（出现即该步骤作废）
+
+| 反模式 | 替代做法 |
+|---|---|
+| Director 自己改代码 | 永远派实施者 |
+| 一个子智能体又写又审 | Reviewer 必须新上下文 |
+| Reviewer 只读实施者的总结 | Reviewer 自己跑命令 |
+| FAIL 之后立刻重试 | 先派诊断者 |
+| 一个大 Task 塞多个模块/步骤 | 一步一循环 |
+| Director 凭印象宣布"通过" | 只认 Reviewer 判决 + 账本 |
+| 一直重试直到 FAIL 变 PASS | 3 轮上限 + 上报业主 |
+| 边写边审 | 步骤做完后独立一轮 |

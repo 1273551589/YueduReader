@@ -24,3 +24,7 @@ scripts-publish.sh
 # 系统
 .DS_Store
 .alma-snapshots/
+
+# Archived legacy build artifacts (keep archive itself tracked)
+_legacy/**/build/
+_legacy/**/.gradle/

@@ -1,0 +1,6 @@
+YueduReader incorporates and adapts third-party software.
+
+- Legado: source archive `/Users/mac/Downloads/Edge/legado-master.zip`; SHA-256 `14dcb10f54c276e000a007946841efe5c02e4f9fc5770c09d5a4c751da269ba4`; GPL-3.0. The former root LICENSE (MIT project notice) is preserved at `_legacy/LICENSE`.
+- pixiv-viewer-app: source archive `/Users/mac/Downloads/Edge/pixiv-viewer-app-main.zip`; SHA-256 `69ef5740d87952e29afcce86a671a8c6373697501f47537a13e703ceeade3774`; AGPL-3.0-only.
+
+Modification notice: This project rewrote the UI layer and ported Vue logic to Kotlin. The combined-distribution licensing approach is provisionally marked AGPL-3.0 and awaits final owner confirmation; this notice is not legal advice.
