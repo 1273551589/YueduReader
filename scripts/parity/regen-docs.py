@@ -654,6 +654,22 @@ def main():
 
 def _main():
     if '--update-baseline' in sys.argv:
+        # 【防误用】改基线前先看有没有既有漂移。
+        # 如果有，必须显式 --force —— 否则「改文档 + 改基线」一起提交，
+        # 会掩盖「文档其实没对齐」这个事实（第十一轮 BD 的教训）。
+        if '--force' not in sys.argv and os.path.exists(BASELINE_PATH):
+            prev = check_baseline(verbose=False)
+            if prev:
+                print('ERROR: 检测到 %d 处既有漂移，拒绝更新基线。' % len(prev), file=sys.stderr)
+                for rel, tok, exp, act in prev[:10]:
+                    print('  %s  %s  期望 %s → 实际 %s' % (
+                        os.path.basename(rel), tok, exp, act), file=sys.stderr)
+                if len(prev) > 10:
+                    print('  …（还有 %d 处）' % (len(prev) - 10), file=sys.stderr)
+                print()
+                print('  若这些改动是有意的，请显式加 --force：', file=sys.stderr)
+                print('    python3 scripts/parity/regen-docs.py --update-baseline --force', file=sys.stderr)
+                return 1
         write_baseline()
         return 0
     check_only = '--check' in sys.argv
