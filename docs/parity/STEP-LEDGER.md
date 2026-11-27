@@ -28,7 +28,7 @@
 | M0-S3a（第1轮·已作废） | 新工程骨架 + Legado 整份逐字复制（只改 applicationId/minSdk） | `35a24de` | developer | 1 | （未派 Reviewer，构建即失败） | **FAIL**（C3 构建失败：google-services 包名校验；C4/C5/C6 未达成；实施者用 -PROBE- 探针区分，未冒充交付） | `out/m0-s3a-PROBE-launch.png` | 2026-11-27 05:07 |
 | M0-S3a（第2轮·有效） | 新工程骨架 + Legado 内核逐字复制（构建+启动通过） | `35a24de` | developer | 2 | reviewer-m0s3a-2026-11-27-a | **CONDITIONAL-PASS**（阻塞 0 / 非阻塞 9） | `docs/parity/steps/M0-S3a-evidence.md` + `scripts/verify-verbatim.sh`（total=2828 identical=2827 differing=1） + APK sha `47728a75…` | 2026-11-27 05:30 |
 | M0-S3b | 最小可运行宿主：跑通 导入书源→搜索→详情→目录→正文 | `a764039` | developer | 1 | reviewer-m0s3b-2026-11-27-a | **CONDITIONAL-PASS**（阻塞 0 / 非阻塞 7；C5 判 FAIL=内容洁净度未达标） | `docs/parity/steps/M0-S3b-evidence.md` + `source-ledger-m0.md` + `oracle-diff-m0.md` + `out/m0-s3b-*.png`（44 张）+ `out/logs/*`（16 个原始 logcat + `analysis.json`） | 2026-11-27 07:07 |
-| M0-S3c | 43 源全量回归 + 修 DEV-005 + 闭合 sfacg 定性 | `ed90f24` | developer | 3 | reviewer-m0s3c-2026-11-27-b（首轮 FAIL）+ Director 修复后复审 | **FAIL → 修复后 CONDITIONAL-PASS**（首轮 3 阻塞：C2 空操作 / C5-C6 五桶误判 / 越权改 DEVIATIONS） | `docs/parity/steps/M0-S3c-evidence.md` + `source-ledger-ledger43.md` + `source-distribution-m0.md`(v4) + `oracle-diff-m0c.md` + `dev-sfacg.md` + `out/m0-s3c-dev005-PROVEN.png` + `out/logs/m0s3c/*`（97 日志） | 2026-11-27 15:50 |
+| M0-S3c | 43 源全量回归 + 修 DEV-005 + 闭合 sfacg 定性 | `ed90f24` | developer | 4 | reviewer-m0s3c-2026-11-27-b（FAIL）→ Director 修复 → reviewer-m0s3c-2026-11-27-c（FAIL）→ 再修 | **两轮 FAIL 后修复**（首轮 3 阻塞：C2 空操作 / 五桶误判 / 越权；次轮 3 阻塞：文档口径并存 / 分类器未接线 / oracle 数字无来源） | `docs/parity/steps/M0-S3c-evidence.md` + `source-distribution-m0.md` + `oracle-diff-m0c.md` + `source-ledger-ledger43.md` + `dev-sfacg.md` + `data/m0s3c-source-facts.json` + `scripts/parity/c6-bucket.py` + `out/m0-s3c-dev005-PROVEN.png` | 2026-11-27 16:25 |
 | M0-S4 | `:core:design` 设计令牌 + 组件库 + Design Gallery | | | | | | | |
 | M0-S5 | 宿主 + 模块注册表 + 悬浮底栏 + 路由注册测试 | | | | | | | |
 | M0-S6 | 书架 / 历史 / 书源管理 / 设置 | | | | | | | |
@@ -75,6 +75,15 @@
 | M0-S3c | N5 sfacg 文档「A≡B」若按逐条相同读则过头 | 2026-11-27 15:17 | 已在 dev-sfacg.md 说明是「失败形态与关键指标相同」 | ✅ |
 | M0-S3c | #20/#21/#27 站点漂移无法证伪到底 | 2026-11-27 15:50 | 需代理抓包，不在本轮范围 | ⏳ |
 | M0-S3c | sfacg 修正版源未替换 43 源清单原始版本 | 2026-11-27 15:50 | 需业主确认（清单是只读文件） | ⏳ |
+| M0-S3c | **BD-1：`oracle-diff-m0c.md` 与 evidence 的 C6 仍是 v1 口径**（与 v4 自相矛盾） | 2026-11-27 16:22 | 已整篇重写为 v3：oracle 9/0/0/20/14，差异 1 条 | ✅ |
+| M0-S3c | **BD-2：v4 分类器未接线，复算命令跑出 v1 结果** | 2026-11-27 16:22 | 新建 `scripts/parity/c6-bucket.py`（v3）入库，`c6-analyze.py` 标注已取代 | ✅ |
+| M0-S3c | **BD-3：oracle 18/16 无独立来源；#11 错误列为差异** | 2026-11-27 16:22 | v3 改用「解析完成」标记判定阶段；#11 实为两侧一致；真实差异 2 条→1 条（#27） | ✅ |
+| M0-S3c | N-D 规则 7（截断）分类器未实现 | 2026-11-27 16:22 | v3 已实现 | ✅ |
+| M0-S3c | N-E #21 用 orc2 未说明依据 | 2026-11-27 16:22 | v3 改为按「阶段完成标记数」择优，策略写进文档 | ✅ |
+| M0-S3c | N-F `out/` 未入库，可复核在 clone 后不成立 | 2026-11-27 16:22 | 部分解决：分类器 + 事实摘要入库（DEV-009） | ⏳ |
+| M0-S3c | N-G DEV-005 副作用（`&nbsp;` 缩进被改写） | 2026-11-27 16:22 | 已登记 DEV-008 | ✅ |
+| M0-S3c | N-H `M0-S3c.md` 白名单外新建 | 2026-11-27 16:22 | 已登记 DEV-010（Director 规格文件） | ✅ |
+| M0-S3c | N-I 台账记「97 日志」实际 98 | 2026-11-27 16:22 | 已修正 | ✅ |
 
 ## 阻塞缺陷定义（**穷举，不得扩大或缩小**，1.8-B）
 

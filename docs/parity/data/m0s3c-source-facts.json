@@ -1,0 +1,1124 @@
+{
+ "mine": {
+  "1": {
+   "book_total": "30",
+   "log": "src-01-111-1419.log",
+   "log_bytes": 115895,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "4"
+  },
+  "2": {
+   "book_total": "0",
+   "log": "src-02-a175.log",
+   "log_bytes": 3303,
+   "stage_score": 0,
+   "stages": {
+    "content": false,
+    "info": false,
+    "search": false,
+    "toc": false
+   },
+   "toc_total": null
+  },
+  "3": {
+   "book_total": "0",
+   "log": "src-03-PO-3d8f.log",
+   "log_bytes": 4690,
+   "stage_score": 0,
+   "stages": {
+    "content": false,
+    "info": false,
+    "search": false,
+    "toc": false
+   },
+   "toc_total": null
+  },
+  "4": {
+   "book_total": "0",
+   "log": "src-04-82c3.log",
+   "log_bytes": 4832,
+   "stage_score": 0,
+   "stages": {
+    "content": false,
+    "info": false,
+    "search": false,
+    "toc": false
+   },
+   "toc_total": null
+  },
+  "5": {
+   "book_total": "442",
+   "log": "src-05-6e97.log",
+   "log_bytes": 650038,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "94"
+  },
+  "6": {
+   "book_total": "0",
+   "log": "src-06-po18-b813.log",
+   "log_bytes": 4551,
+   "stage_score": 0,
+   "stages": {
+    "content": false,
+    "info": false,
+    "search": false,
+    "toc": false
+   },
+   "toc_total": null
+  },
+  "7": {
+   "book_total": "168",
+   "log": "src-07-4e0c.log",
+   "log_bytes": 303384,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "94"
+  },
+  "8": {
+   "book_total": "360",
+   "log": "src-08-de97.log",
+   "log_bytes": 871449,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "44"
+  },
+  "9": {
+   "book_total": "443",
+   "log": "src-09-3d6e.log",
+   "log_bytes": 695397,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "94"
+  },
+  "10": {
+   "book_total": "20",
+   "log": "src-10-f3be.log",
+   "log_bytes": 273851,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "1"
+  },
+  "11": {
+   "book_total": "400",
+   "log": "src-11-c963.log",
+   "log_bytes": 695618,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "94"
+  },
+  "12": {
+   "book_total": "181",
+   "log": "src-12-7ba1.log",
+   "log_bytes": 401227,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "94"
+  },
+  "13": {
+   "book_total": "30",
+   "log": "src-13-107e.log",
+   "log_bytes": 168512,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "12"
+  },
+  "14": {
+   "book_total": "0",
+   "log": "src-14-491e.log",
+   "log_bytes": 3137,
+   "stage_score": 0,
+   "stages": {
+    "content": false,
+    "info": false,
+    "search": false,
+    "toc": false
+   },
+   "toc_total": null
+  },
+  "15": {
+   "book_total": "0",
+   "log": "src-15-cd68.log",
+   "log_bytes": 45124,
+   "stage_score": 0,
+   "stages": {
+    "content": false,
+    "info": false,
+    "search": false,
+    "toc": false
+   },
+   "toc_total": null
+  },
+  "16": {
+   "book_total": "442",
+   "log": "src-16-39c0.log",
+   "log_bytes": 619991,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "94"
+  },
+  "17": {
+   "book_total": "64",
+   "log": "src-17-i12-1e24.log",
+   "log_bytes": 139318,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "4"
+  },
+  "18": {
+   "book_total": "0",
+   "log": "src-18-d0ee.log",
+   "log_bytes": 4339,
+   "stage_score": 0,
+   "stages": {
+    "content": false,
+    "info": false,
+    "search": false,
+    "toc": false
+   },
+   "toc_total": null
+  },
+  "19": {
+   "book_total": "0",
+   "log": "src-19-90ce.log",
+   "log_bytes": 2045,
+   "stage_score": 0,
+   "stages": {
+    "content": false,
+    "info": false,
+    "search": false,
+    "toc": false
+   },
+   "toc_total": null
+  },
+  "20": {
+   "book_total": "31",
+   "log": "src-20-4db0.log",
+   "log_bytes": 146866,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "20"
+  },
+  "21": {
+   "book_total": "20",
+   "log": "src-21-wechat-idejian-com-fc44.log",
+   "log_bytes": 51823,
+   "stage_score": 2,
+   "stages": {
+    "content": false,
+    "info": true,
+    "search": true,
+    "toc": false
+   },
+   "toc_total": null
+  },
+  "22": {
+   "book_total": "56",
+   "log": "src-22-0b35.log",
+   "log_bytes": 820337,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "1141"
+  },
+  "23": {
+   "book_total": "582",
+   "log": "src-23-fbed.log",
+   "log_bytes": 790359,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "44"
+  },
+  "24": {
+   "book_total": "445",
+   "log": "src-24-5c02.log",
+   "log_bytes": 629884,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "94"
+  },
+  "25": {
+   "book_total": "0",
+   "log": "src-25-4b70.log",
+   "log_bytes": 9755,
+   "stage_score": 0,
+   "stages": {
+    "content": false,
+    "info": false,
+    "search": false,
+    "toc": false
+   },
+   "toc_total": null
+  },
+  "26": {
+   "book_total": "10",
+   "log": "src-26-f202.log",
+   "log_bytes": 192925,
+   "stage_score": 2,
+   "stages": {
+    "content": false,
+    "info": true,
+    "search": true,
+    "toc": false
+   },
+   "toc_total": null
+  },
+  "27": {
+   "book_total": "444",
+   "log": "src-27-067e.log",
+   "log_bytes": 712048,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "94"
+  },
+  "28": {
+   "book_total": "1",
+   "log": "src-28-18-ceb8.log",
+   "log_bytes": 11750,
+   "stage_score": 1,
+   "stages": {
+    "content": false,
+    "info": false,
+    "search": true,
+    "toc": false
+   },
+   "toc_total": null
+  },
+  "29": {
+   "book_total": "20",
+   "log": "src-29-PO18-d146.log",
+   "log_bytes": 107680,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "94"
+  },
+  "30": {
+   "book_total": "5",
+   "log": "src-30-e0e2.log",
+   "log_bytes": 337332,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "5"
+  },
+  "31": {
+   "book_total": "20",
+   "log": "src-31-3668.log",
+   "log_bytes": 111841,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "94"
+  },
+  "32": {
+   "book_total": "30",
+   "log": "src-32-PO18site-04c3.log",
+   "log_bytes": 223326,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "94"
+  },
+  "33": {
+   "book_total": "36",
+   "log": "src-33-a5a4.log",
+   "log_bytes": 190307,
+   "stage_score": 2,
+   "stages": {
+    "content": false,
+    "info": true,
+    "search": true,
+    "toc": false
+   },
+   "toc_total": null
+  },
+  "34": {
+   "book_total": "0",
+   "log": "src-34-18-2d94.log",
+   "log_bytes": 8582,
+   "stage_score": 0,
+   "stages": {
+    "content": false,
+    "info": false,
+    "search": false,
+    "toc": false
+   },
+   "toc_total": null
+  },
+  "35": {
+   "book_total": "100",
+   "log": "src-35-db3c.log",
+   "log_bytes": 277085,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "94"
+  },
+  "36": {
+   "book_total": "1",
+   "log": "src-36-po18gw-b367.log",
+   "log_bytes": 32445,
+   "stage_score": 2,
+   "stages": {
+    "content": false,
+    "info": true,
+    "search": true,
+    "toc": false
+   },
+   "toc_total": null
+  },
+  "37": {
+   "book_total": "343",
+   "log": "src-37-18-d22e.log",
+   "log_bytes": 725003,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "94"
+  },
+  "38": {
+   "book_total": "0",
+   "log": "src-38-0007.log",
+   "log_bytes": 4659,
+   "stage_score": 0,
+   "stages": {
+    "content": false,
+    "info": false,
+    "search": false,
+    "toc": false
+   },
+   "toc_total": null
+  },
+  "39": {
+   "book_total": "0",
+   "log": "src-39-18-a48b.log",
+   "log_bytes": 18654,
+   "stage_score": 0,
+   "stages": {
+    "content": false,
+    "info": false,
+    "search": false,
+    "toc": false
+   },
+   "toc_total": null
+  },
+  "40": {
+   "book_total": "3",
+   "log": "src-40-8661.log",
+   "log_bytes": 195267,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "20"
+  },
+  "41": {
+   "book_total": "0",
+   "log": "src-41-PO18-d530.log",
+   "log_bytes": 10193,
+   "stage_score": 0,
+   "stages": {
+    "content": false,
+    "info": false,
+    "search": false,
+    "toc": false
+   },
+   "toc_total": null
+  },
+  "42": {
+   "book_total": "10",
+   "log": "src-42-BB-a703.log",
+   "log_bytes": 77929,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "7"
+  },
+  "43": {
+   "book_total": "20",
+   "log": "src-43-PO18-92b7.log",
+   "log_bytes": 107123,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "94"
+  }
+ },
+ "oracle": {
+  "1": {
+   "book_total": "30",
+   "log": "orc-src-01-111-1419.log",
+   "log_bytes": 115895,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "4"
+  },
+  "2": {
+   "book_total": "0",
+   "log": "orc-src-02-a175.log",
+   "log_bytes": 3303,
+   "stage_score": 0,
+   "stages": {
+    "content": false,
+    "info": false,
+    "search": false,
+    "toc": false
+   },
+   "toc_total": null
+  },
+  "3": {
+   "book_total": "0",
+   "log": "orc-src-03-PO-3d8f.log",
+   "log_bytes": 4690,
+   "stage_score": 0,
+   "stages": {
+    "content": false,
+    "info": false,
+    "search": false,
+    "toc": false
+   },
+   "toc_total": null
+  },
+  "4": {
+   "book_total": "0",
+   "log": "orc-src-04-82c3.log",
+   "log_bytes": 4832,
+   "stage_score": 0,
+   "stages": {
+    "content": false,
+    "info": false,
+    "search": false,
+    "toc": false
+   },
+   "toc_total": null
+  },
+  "5": {
+   "book_total": "442",
+   "log": "orc2-src-05-6e97.log",
+   "log_bytes": 636096,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "94"
+  },
+  "6": {
+   "book_total": "0",
+   "log": "orc-src-06-po18-b813.log",
+   "log_bytes": 4551,
+   "stage_score": 0,
+   "stages": {
+    "content": false,
+    "info": false,
+    "search": false,
+    "toc": false
+   },
+   "toc_total": null
+  },
+  "7": {
+   "book_total": "168",
+   "log": "orc-src-07-4e0c.log",
+   "log_bytes": 303384,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "94"
+  },
+  "8": {
+   "book_total": "360",
+   "log": "orc-src-08-de97.log",
+   "log_bytes": 961672,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "44"
+  },
+  "9": {
+   "book_total": "443",
+   "log": "orc-src-09-3d6e.log",
+   "log_bytes": 694197,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "94"
+  },
+  "10": {
+   "book_total": "20",
+   "log": "orc-src-10-f3be.log",
+   "log_bytes": 273962,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "1"
+  },
+  "11": {
+   "book_total": null,
+   "log": "orc-src-11-c963.log",
+   "log_bytes": 689679,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "94"
+  },
+  "12": {
+   "book_total": "181",
+   "log": "orc-src-12-7ba1.log",
+   "log_bytes": 401227,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "94"
+  },
+  "13": {
+   "book_total": "30",
+   "log": "orc-src-13-107e.log",
+   "log_bytes": 168325,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "12"
+  },
+  "14": {
+   "book_total": "0",
+   "log": "orc-src-14-491e.log",
+   "log_bytes": 3137,
+   "stage_score": 0,
+   "stages": {
+    "content": false,
+    "info": false,
+    "search": false,
+    "toc": false
+   },
+   "toc_total": null
+  },
+  "15": {
+   "book_total": "0",
+   "log": "orc-src-15-cd68.log",
+   "log_bytes": 45124,
+   "stage_score": 0,
+   "stages": {
+    "content": false,
+    "info": false,
+    "search": false,
+    "toc": false
+   },
+   "toc_total": null
+  },
+  "16": {
+   "book_total": "442",
+   "log": "orc-src-16-39c0.log",
+   "log_bytes": 620059,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "94"
+  },
+  "17": {
+   "book_total": "64",
+   "log": "orc-src-17-i12-1e24.log",
+   "log_bytes": 139318,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "4"
+  },
+  "18": {
+   "book_total": "0",
+   "log": "orc-src-18-d0ee.log",
+   "log_bytes": 4339,
+   "stage_score": 0,
+   "stages": {
+    "content": false,
+    "info": false,
+    "search": false,
+    "toc": false
+   },
+   "toc_total": null
+  },
+  "19": {
+   "book_total": "0",
+   "log": "orc-src-19-90ce.log",
+   "log_bytes": 2045,
+   "stage_score": 0,
+   "stages": {
+    "content": false,
+    "info": false,
+    "search": false,
+    "toc": false
+   },
+   "toc_total": null
+  },
+  "20": {
+   "book_total": "1",
+   "log": "orc2-src-20-4db0.log",
+   "log_bytes": 34696,
+   "stage_score": 2,
+   "stages": {
+    "content": false,
+    "info": true,
+    "search": true,
+    "toc": false
+   },
+   "toc_total": null
+  },
+  "21": {
+   "book_total": "20",
+   "log": "orc-src-21-wechat-idejian-com-fc44.log",
+   "log_bytes": 51383,
+   "stage_score": 2,
+   "stages": {
+    "content": false,
+    "info": true,
+    "search": true,
+    "toc": false
+   },
+   "toc_total": null
+  },
+  "22": {
+   "book_total": "56",
+   "log": "orc-src-22-0b35.log",
+   "log_bytes": 585899,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "1141"
+  },
+  "23": {
+   "book_total": "582",
+   "log": "orc-src-23-fbed.log",
+   "log_bytes": 792189,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "44"
+  },
+  "24": {
+   "book_total": "445",
+   "log": "orc-src-24-5c02.log",
+   "log_bytes": 621699,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "94"
+  },
+  "25": {
+   "book_total": "0",
+   "log": "orc-src-25-4b70.log",
+   "log_bytes": 9444,
+   "stage_score": 0,
+   "stages": {
+    "content": false,
+    "info": false,
+    "search": false,
+    "toc": false
+   },
+   "toc_total": null
+  },
+  "26": {
+   "book_total": "10",
+   "log": "orc2-src-26-f202.log",
+   "log_bytes": 192925,
+   "stage_score": 2,
+   "stages": {
+    "content": false,
+    "info": true,
+    "search": true,
+    "toc": false
+   },
+   "toc_total": null
+  },
+  "27": {
+   "book_total": "444",
+   "log": "orc-src-27-067e.log",
+   "log_bytes": 654819,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "18"
+  },
+  "28": {
+   "book_total": "1",
+   "log": "orc2-src-28-18-ceb8.log",
+   "log_bytes": 11686,
+   "stage_score": 1,
+   "stages": {
+    "content": false,
+    "info": false,
+    "search": true,
+    "toc": false
+   },
+   "toc_total": null
+  },
+  "29": {
+   "book_total": "20",
+   "log": "orc-src-29-PO18-d146.log",
+   "log_bytes": 107680,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "94"
+  },
+  "30": {
+   "book_total": "5",
+   "log": "orc-src-30-e0e2.log",
+   "log_bytes": 337353,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "5"
+  },
+  "31": {
+   "book_total": "20",
+   "log": "orc-src-31-3668.log",
+   "log_bytes": 111841,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "94"
+  },
+  "32": {
+   "book_total": "30",
+   "log": "orc-src-32-PO18site-04c3.log",
+   "log_bytes": 223326,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "94"
+  },
+  "33": {
+   "book_total": "36",
+   "log": "orc2-src-33-a5a4.log",
+   "log_bytes": 190307,
+   "stage_score": 2,
+   "stages": {
+    "content": false,
+    "info": true,
+    "search": true,
+    "toc": false
+   },
+   "toc_total": null
+  },
+  "34": {
+   "book_total": "0",
+   "log": "orc-src-34-18-2d94.log",
+   "log_bytes": 8575,
+   "stage_score": 0,
+   "stages": {
+    "content": false,
+    "info": false,
+    "search": false,
+    "toc": false
+   },
+   "toc_total": null
+  },
+  "35": {
+   "book_total": "100",
+   "log": "orc-src-35-db3c.log",
+   "log_bytes": 277085,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "94"
+  },
+  "36": {
+   "book_total": "1",
+   "log": "orc2-src-36-po18gw-b367.log",
+   "log_bytes": 32445,
+   "stage_score": 2,
+   "stages": {
+    "content": false,
+    "info": true,
+    "search": true,
+    "toc": false
+   },
+   "toc_total": null
+  },
+  "37": {
+   "book_total": "343",
+   "log": "orc-src-37-18-d22e.log",
+   "log_bytes": 951204,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "94"
+  },
+  "38": {
+   "book_total": "0",
+   "log": "orc-src-38-0007.log",
+   "log_bytes": 4659,
+   "stage_score": 0,
+   "stages": {
+    "content": false,
+    "info": false,
+    "search": false,
+    "toc": false
+   },
+   "toc_total": null
+  },
+  "39": {
+   "book_total": "0",
+   "log": "orc-src-39-18-a48b.log",
+   "log_bytes": 6407,
+   "stage_score": 0,
+   "stages": {
+    "content": false,
+    "info": false,
+    "search": false,
+    "toc": false
+   },
+   "toc_total": null
+  },
+  "40": {
+   "book_total": "3",
+   "log": "orc-src-40-8661.log",
+   "log_bytes": 195267,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "20"
+  },
+  "41": {
+   "book_total": "0",
+   "log": "orc-src-41-PO18-d530.log",
+   "log_bytes": 10193,
+   "stage_score": 0,
+   "stages": {
+    "content": false,
+    "info": false,
+    "search": false,
+    "toc": false
+   },
+   "toc_total": null
+  },
+  "42": {
+   "book_total": "10",
+   "log": "orc-src-42-BB-a703.log",
+   "log_bytes": 77929,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "7"
+  },
+  "43": {
+   "book_total": "20",
+   "log": "orc-src-43-PO18-92b7.log",
+   "log_bytes": 107123,
+   "stage_score": 4,
+   "stages": {
+    "content": true,
+    "info": true,
+    "search": true,
+    "toc": true
+   },
+   "toc_total": "94"
+  }
+ }
+}

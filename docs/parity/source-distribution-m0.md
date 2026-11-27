@@ -10,7 +10,8 @@
 >
 > 数据来源：43 条源**串行**跑完 `search → bookInfo → toc → content`，
 > 原始日志 `out/logs/m0s3c/src-*.log`（我方 43 份）/ `orc-src-*.log`（oracle 43 份）。
-> 分类器：`out/c6-bucket-v2.py` + 本文件第十节的最终口径。
+> 分类器：**`out/c6-bucket-v3.py`**（逐条实现本文件第六节的 10 条规则，含规则 7 截断判定）。
+> 复算：`python3 out/c6-bucket-v3.py`
 
 ## 一、五桶分布（我方）
 
