@@ -90,6 +90,14 @@ fun FloatingNavBar(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     visible: Boolean = true,
+    /**
+     * 再次点中**已选中**的那一格时回调（M0-S5 C4「再点当前 tab 回顶」）。
+     *
+     * 默认 `null` = 老行为（重复点选被忽略），所以 M0-S4 Gallery 的调用点不需要改。
+     * 传了回调之后，[onSelect] 只在**切换**时触发，[onTabReselected] 只在
+     * **重复点当前项**时触发 —— 两者互斥，不会同一次点击都收到。
+     */
+    onTabReselected: ((Int) -> Unit)? = null,
 ) {
     AnimatedVisibility(
         visible = visible,
@@ -103,6 +111,7 @@ fun FloatingNavBar(
             items = items,
             selectedIndex = selectedIndex,
             onSelect = onSelect,
+            onTabReselected = onTabReselected,
         )
     }
 }
@@ -112,6 +121,7 @@ private fun NavBarContent(
     items: List<NavItem>,
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
+    onTabReselected: ((Int) -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
 
@@ -147,7 +157,15 @@ private fun NavBarContent(
                 NavBarItem(
                     item = item,
                     selected = index == selectedIndex,
-                    onClick = { onSelect(index) },
+                    onClick = {
+                        // 「切换」与「重复点当前项」是两件事：前者换页面，后者回顶。
+                        // 同一次点击只会落到其中一个分支，模块侧不用自己去重。
+                        if (index == selectedIndex) {
+                            onTabReselected?.invoke(index)
+                        } else {
+                            onSelect(index)
+                        }
+                    },
                     modifier = Modifier.weight(1f),
                 )
             }

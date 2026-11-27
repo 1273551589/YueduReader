@@ -38,11 +38,19 @@
         android:supportsRtl="true"
         android:theme="@style/AppTheme.Light"
         tools:ignore="AllowBackup,GoogleAppIndexingWarning,UnusedAttribute">
-        <!-- 主入口 -->
+        <!-- 原主入口：M0-S5 起降级为普通 Activity（保留，桥接仍可用） -->
         <activity
             android:name=".ui.welcome.WelcomeActivity"
             android:exported="true"
-            android:theme="@style/AppTheme.Welcome">
+            android:theme="@style/AppTheme.Welcome" />
+
+        <!-- M0-S5：新的 App 入口，本项目自己的 Compose 宿主 -->
+        <activity
+            android:name="com.ayanami.reader.host.HostActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
+            android:exported="true"
+            android:theme="@style/AppTheme.Light"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 

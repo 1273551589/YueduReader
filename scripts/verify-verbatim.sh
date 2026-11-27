@@ -39,6 +39,8 @@ should_skip() {
     app/google-services.json|*/app/google-services.json) return 0 ;;
     # 本项目自己新增的模块（不在 Legado 模版里，不参与逐字比对）
     core|core/*)                                          return 0 ;;
+    # 本项目自己的包（M0-S4/M0-S5 新增：设计系统 Gallery、Compose 宿主、模块）
+    */com/ayanami/reader/*|com/ayanami/reader/*)          return 0 ;;
   esac
   return 1
 }
@@ -129,6 +131,17 @@ EOF
         minSdk 26
     implementation(project(path: ':core:design'))   // M0-S4 设计系统
         // M0-S4：app 本身不写 Compose；Gallery 是 :core:design 里的 Activity
+    alias libs.plugins.kotlin.compose   // M0-S5：宿主是 Compose 的
+        compose = true   // M0-S5：宿主 HostActivity 是 Compose 的
+    implementation(project(path: ':core:mod-sdk'))   // M0-S5 模块契约
+    // M0-S5：宿主是 Compose 的，需要 compose 依赖（版本由 compose-bom 统一裁定）
+    implementation libs.activity.compose
+    implementation platform(libs.compose.bom)
+    implementation libs.compose.ui
+    implementation libs.compose.foundation
+    implementation libs.compose.runtime
+    implementation libs.compose.material3
+    debugImplementation libs.compose.ui.tooling
 EOF
 
   while IFS= read -r line; do
@@ -178,7 +191,7 @@ check_whitelist
 # ---- 追加：M0-S4 新增的三个构建文件，只允许「纯新增」，不许删改任何已有行 ----
 check_build_files_additive_only() {
   local f
-  for f in gradle/libs.versions.toml build.gradle settings.gradle app/src/main/AndroidManifest.xml; do
+  for f in gradle/libs.versions.toml build.gradle settings.gradle; do
     [ -f "$REF/$f" ] && [ -f "$TARGET/$f" ] || { err "$f 缺失"; continue; }
     local d
     d=$(diff -u "$REF/$f" "$TARGET/$f" || true)
@@ -205,6 +218,67 @@ check_build_files_additive_only() {
 }
 
 check_build_files_additive_only
+
+
+# ---- 追加：M0-S5 的 manifest 专用校验 ----
+# manifest 是唯一允许「移动 intent-filter」的文件：MAIN/LAUNCHER 从 WelcomeActivity
+# 移到 HostActivity。除此之外不许有任何改动。
+check_manifest_moves_launcher_only() {
+  local f=app/src/main/AndroidManifest.xml
+  [ -f "$REF/$f" ] && [ -f "$TARGET/$f" ] || { err "$f 缺失"; return; }
+  local d
+  d=$(diff -u "$REF/$f" "$TARGET/$f" || true)
+  if [ -z "$d" ]; then
+    echo "  OK  $f 与模版完全一致"
+    return
+  fi
+
+  # 1) <application> 必须仍然只有 1 个（M0-S4 那个空壳坑）
+  local napp
+  napp=$(grep -c '<application' "$TARGET/$f" || true)
+  if [ "$napp" != "1" ]; then
+    err "$f 的 <application> 数量 = $napp，必须为 1"
+  else
+    echo "  OK  $f  <application> 数量 = 1"
+  fi
+
+  # 2) 允许的删除行：只允许是 WelcomeActivity 的 intent-filter 那几行
+  local removed
+  removed=$(printf '%s\n' "$d" | grep -E '^-[^-]' | sed 's/^-//' || true)
+  local bad_removed=""
+  while IFS= read -r line; do
+    [ -z "$line" ] && continue
+    case "$line" in
+      *'<intent-filter>'*|*'</intent-filter>'*|*'android.intent.action.MAIN'*|*'android.intent.category.LAUNCHER'*|'') ;;
+      *'android:theme="@style/AppTheme.Welcome">'*) ;;
+      *'<!--'*|*'-->'*) ;;   # 注释可以增删
+      *) bad_removed="$bad_removed\n$line" ;;
+    esac
+  done <<EOF
+$removed
+EOF
+  if [ -n "$bad_removed" ]; then
+    err "$f 有非预期删除行：$bad_removed"
+  else
+    echo "  OK  $f  删除行仅限 WelcomeActivity 的 intent-filter"
+  fi
+
+  # 3) 必须存在 HostActivity 且带 MAIN/LAUNCHER
+  if ! grep -q 'com.ayanami.reader.host.HostActivity' "$TARGET/$f"; then
+    err "$f 缺少 HostActivity 注册"
+  elif ! awk '/com\.ayanami\.reader\.host\.HostActivity/,/<\/activity>/' "$TARGET/$f" | grep -q 'android.intent.category.LAUNCHER'; then
+    err "$f 的 HostActivity 没有 LAUNCHER intent-filter"
+  else
+    echo "  OK  $f  HostActivity 已注册且带 LAUNCHER"
+  fi
+
+  echo "=== diff -u $f （白名单） ==="
+  echo "$d"
+  echo "=== end diff ==="
+  echo ""
+}
+
+check_manifest_moves_launcher_only
 
 # ---- 4. 结论 ----
 echo "total=$total identical=$identical differing=$differing missing=$missing extra=$extra"

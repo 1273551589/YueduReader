@@ -275,3 +275,60 @@ Legado 的 `replaceRegex` 字段不是「纯正则字段」，而是**完整的�
   它们**只允许纯新增行**，任何删除/修改行都会 FAIL。
   `app/build.gradle` 仍走原来的**具名允许清单**（逐行白名单），最严格。
 - **实测**：`build.gradle` 纯新增 1 行、`settings.gradle` 纯新增 1 行，均通过校验。
+
+## DEV-017 — 图标用 `PathParser` 从官方 SVG 路径还原，不引 `material-icons-extended`
+
+- **需求**：规格要求 `Icons.AutoMirrored.Filled.MenuBook` / `Icons.Filled.Storefront` / `Icons.Filled.Palette`。
+- **事实**：`material-icons-core` 只有 40 个基础图标，这三个在 `material-icons-extended`（AAR **35,720,998 字节**）。
+- **做法**：从 `@material-design-icons/svg@0.14.13`（Apache-2.0）取官方 filled/24px 路径数据，
+  用 `PathParser().parsePathString(d).toNodes()` + `ImageVector.Builder.addPath()` 还原成 `ImageVector`。
+- **代价**：每个图标约 15 行路径字符串，`ModuleIcons.kt` 约 200 行。
+- **收益**：省 35MB 依赖；零额外依赖、零告警。
+- **风险**：Material 更新图标时需手动同步路径数据。
+- **批准状态**：可接受。
+
+## DEV-018 — 隐私协议在 HostActivity 重新实现；部分初始化仍留在 MainActivity（**技术债**）
+
+- **事实**：Legado 的首启初始化分两段，**都不在 `WelcomeActivity` 里**：
+  - `App.onCreate()`：`DefaultData.upVersion()`、`applyDayNightInit()`、Rhino、通知渠道、`BookCover` —— 进程级，换入口不影响
+  - `MainActivity.onPostCreate()`：**隐私协议弹窗**、`upVersion()`、`setLocalPassword()`、
+    `notifyAppCrash()`、`backupSync()`、书源/书籍自动更新
+- **M0-S5 的处理**：
+  - **隐私协议**：`HostActivity.ensureLegadoInit()` 里重新实现（复用引擎的 `privacyPolicy.md`
+    + `R.string.privacy_policy/agree/refuse`，语义与引擎实现一致：同意→`privacyPolicyOk = true`，拒绝→`finish()`）。
+    **为什么必须做**：既是合规要求，也是后续所有初始化的前置门（没同意就 `return@launch`）。
+  - **其余**（`upVersion` / `setLocalPassword` / `backupSync` / 自动更新）：**不重复实现**，
+    因为 M0-S5 的 shelf 和 settings 两个 tab 都桥接到 `MainActivity`，用户点进去就会触发。
+- **⚠️ 技术债**：M0-S6 把 shelf/settings 换成自己的 Compose 页后，
+  **这些初始化会彻底丢失**。M0-S6 必须把它们迁移到 `HostActivity` 或 `App`。
+- **批准状态**：M0-S5 阶段可接受，**M0-S6 必须还**。
+
+## DEV-019 — 底栏滚动隐藏未实现
+
+- **需求**：Part 3 §3.3「Scrolling down past 160 slides the bar out」。
+- **事实**：M0-S5 的内容区大部分**不是可滚动列表** —— shelf/search/settings 是桥接卡片，
+  store/pixiv 是占位文本，都没有 `LazyColumn` 可挂 `nestedScroll`。
+- **处置**：信号机制（`HostContentController.scrollToTopSignal`）已就绪，
+  但「滚动隐藏」留给 M0-S6 —— 那时书架/书城换成真的 Compose 列表，才有意义。
+- **批准状态**：M0-S5 阶段降级，**M0-S6 必须做**。
+
+## DEV-020 — 「编译零警告」按新增增量判
+
+- **事实**：`:app` 有 Legado 引擎自带的 **96 个** deprecation 警告（`JsExtensions`、`MediaHelp` 等），
+  M0-S3a 逐字复制时就存在，不是本轮引入。
+- **判定**：C8 的「零警告」按**新增增量**判 —— `com/ayanami/reader/**` 下 0 警告（实测）。
+- **为什么不修那 96 个**：修就是改引擎源码，违反逐字等价。
+- **批准状态**：可接受。
+
+## DEV-021 — verify-verbatim 新增两类跳过 + manifest 专用校验
+
+- **新增跳过**：
+  - `core|core/*`（本项目自己的模块，不在 Legado 模版里）
+  - `com/ayanami/reader/*`（本项目自己的包）
+- **manifest 从「纯新增」改为专用校验** `check_manifest_moves_launcher_only()`：
+  M0-S5 必须「把 MAIN/LAUNCHER 从 WelcomeActivity 移到 HostActivity」，这天然是一次删除，
+  纯新增校验必然 FAIL。专用校验做三件事：
+  1. `<application>` 数量必须仍为 **1**（守 M0-S4 那个空壳坑）
+  2. 删除行**只允许**是 `WelcomeActivity` 的 intent-filter 那几行 + 注释
+  3. `HostActivity` 必须已注册且带 `LAUNCHER`
+- **实测**：`VERDICT: PASS`，`differing=5 missing=0 extra=0`。

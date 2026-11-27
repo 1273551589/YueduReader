@@ -67,5 +67,6 @@ rootProject.name = 'legado'
 
 include ':app'
 include ':core:design'
+include ':core:mod-sdk'
 include ':modules:book'
 include ':modules:rhino'
