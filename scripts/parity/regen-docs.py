@@ -420,6 +420,10 @@ def replace_section(text, header_prefix, new_body):
             break
     if start is None:
         raise AnchorMissing('锚点未找到：%r' % header_prefix)
+    hits = [i for i, l in enumerate(lines) if l.startswith(header_prefix)]
+    if len(hits) > 1:
+        raise AnchorMissing('锚点重复 %d 次：%r（行 %s）—— 会导致遮蔽' % (
+            len(hits), header_prefix, hits))
     end = len(lines)
     for i in range(start + 1, len(lines)):
         if lines[i].startswith('## '):
@@ -436,6 +440,112 @@ def fix_paths(text):
     return text
 
 
+
+
+# ============================================================
+# 数字断言守卫（number-assertion guard）
+# ------------------------------------------------------------
+# 教训：补 gen_* 是穷举法，永远补不完。第七轮审核指出
+# 「C4 的 105/105、C2 的『发布』0、C3 的 (a)/(b) 定性」这些**判据性数字**
+# 仍在生成器之外，改一个数字 --check 依然 exit 0。
+#
+# 解法：反向校验。把每份文档里所有「结论级数字」提出来做成基线快照，
+# 任何变化都报警（除非显式 --update-baseline）。
+# 这样手写的数字也被守住了。
+# ============================================================
+
+BASELINE_PATH = os.path.join(ROOT, 'docs', 'parity', 'data', 'number-baseline.json')
+
+# 受管文档（含结论级数字的）
+GUARDED_FILES = [
+    'docs/parity/source-distribution-m0.md',
+    'docs/parity/source-ledger-ledger43.md',
+    'docs/parity/oracle-diff-m0c.md',
+    'docs/parity/steps/M0-S3c-evidence.md',
+    'docs/parity/STEP-LEDGER.md',
+]
+
+# 结论级数字的提取规则：
+#   1) 表格里的黑体数字：  | **8** |
+#   2) 比率：            42/43、4/0/0/22/17
+#   3) 明确的计数短语：   「105 章」「8 条」「98 份」「2345」
+TABLE_NUM = re.compile(r'\|\s*\*\*(\d[\d,/，。]*)\*\*\s*\|')
+RATIO = re.compile(r'\b(\d{1,3}/\d{1,3}(?:/\d{1,3})*)\b')
+COUNT_CN = re.compile(r'(\d{1,6})\s*(章|条|份|源|次|秒|字)')
+# 额外的强断言形式：
+#   - 「从 4 修正到 8」「涨到约 23」「(a) / (b) 定性」「READABLE=8」
+#   - 这些不是表格数字，但同样决定结论
+STRONG_PATTERNS = [
+    re.compile(r'从\s*(\d{1,4})\s*修正到\s*(\d{1,4})'),
+    re.compile(r'涨到约\s*(\d{1,4})'),
+    re.compile(r'READABLE\s*=\s*(\d{1,4})'),
+    re.compile(r'`\(([ab])\)\s*[^`]*`'),          # (a)/(b) 定性
+    re.compile(r'一致\s*\+\s*(\d{1,3})\s*条'),
+    re.compile(r'oracle\s+(\d{1,3})/(\d{1,3})/(\d{1,3})/(\d{1,3})/(\d{1,3})'),
+]
+
+
+def scan_numbers(text):
+    """提取一份文档里的所有结论级数字（有序、去重）"""
+    found = collections.Counter()
+    for m in TABLE_NUM.finditer(text):
+        found['table:%s' % m.group(1)] += 1
+    for m in RATIO.finditer(text):
+        found['ratio:%s' % m.group(1)] += 1
+    for m in COUNT_CN.finditer(text):
+        found['count:%s%s' % (m.group(1), m.group(2))] += 1
+    for i, pat in enumerate(STRONG_PATTERNS):
+        for m in pat.finditer(text):
+            found['strong%d:%s' % (i, '|'.join(g for g in m.groups() if g))] += 1
+    return dict(found)
+
+
+def build_baseline():
+    """扫描全部受管文档，生成基线"""
+    base = {}
+    for rel in GUARDED_FILES:
+        p2 = os.path.join(ROOT, rel)
+        if not os.path.exists(p2):
+            continue
+        base[rel] = scan_numbers(open(p2).read())
+    return base
+
+
+def check_baseline(verbose=True):
+    """对比当前文档与基线，返回 [(file, token, expected, actual)]"""
+    if not os.path.exists(BASELINE_PATH):
+        if verbose:
+            print('WARN: 数字基线不存在（%s）。' % BASELINE_PATH, file=sys.stderr)
+            print('      首次使用请跑：python3 scripts/parity/regen-docs.py --update-baseline', file=sys.stderr)
+        return None
+    base = json.load(open(BASELINE_PATH))
+    drift = []
+    for rel in GUARDED_FILES:
+        p2 = os.path.join(ROOT, rel)
+        if not os.path.exists(p2):
+            continue
+        now = scan_numbers(open(p2).read())
+        exp = base.get(rel, {})
+        for tok, cnt in now.items():
+            if tok not in exp:
+                drift.append((rel, tok, 0, cnt))
+            elif exp[tok] != cnt:
+                drift.append((rel, tok, exp[tok], cnt))
+        for tok, cnt in exp.items():
+            if tok not in now:
+                drift.append((rel, tok, cnt, 0))
+    return drift
+
+
+def write_baseline():
+    base = build_baseline()
+    os.makedirs(os.path.dirname(BASELINE_PATH), exist_ok=True)
+    json.dump(base, open(BASELINE_PATH, 'w'), ensure_ascii=False, indent=1, sort_keys=True)
+    n = sum(len(v) for v in base.values())
+    print('数字基线已更新：%d 份文档 / %d 个数字断言 → %s' % (
+        len(base), n, os.path.relpath(BASELINE_PATH, ROOT)))
+
+
 def main():
     try:
         return _main()
@@ -447,6 +557,9 @@ def main():
 
 
 def _main():
+    if '--update-baseline' in sys.argv:
+        write_baseline()
+        return 0
     check_only = '--check' in sys.argv
     got = collect()
     if got is None:
@@ -465,14 +578,6 @@ def _main():
             break
 
     # 先算 names（后续多个生成函数要用）
-    names = {}
-    for cand in ('sources/r18-43.json',
-                 '/Users/mac/Desktop/AI/日常/开源方案/R18书源-精选43条.json'):
-        p2 = cand if os.path.isabs(cand) else os.path.join(ROOT, cand)
-        if os.path.exists(p2):
-            for i, s2 in enumerate(json.load(open(p2)), 1):
-                names[i] = (s2.get('bookSourceName', '?'), s2.get('bookSourceUrl', ''))
-            break
 
     changed = []
 
@@ -569,10 +674,27 @@ def _main():
     print('oracle 规则命中:', rule_counts(oracle))
     print()
     if check_only:
-        print('--check 模式：%d 个文件需要更新' % len(changed))
-        for c in changed:
-            print('  ', os.path.relpath(c, ROOT))
-        sys.exit(1 if changed else 0)
+        drift = check_baseline()
+        ok = True
+        if changed:
+            print('--check 模式：%d 个结构区块需要重生' % len(changed))
+            for c in changed:
+                print('  ', os.path.relpath(c, ROOT))
+            ok = False
+        if drift:
+            print()
+            print('数字断言漂移（%d 处）：' % len(drift), file=sys.stderr)
+            for rel, tok, exp, act in drift[:40]:
+                print('  %s  %s  期望 %s → 实际 %s' % (
+                    os.path.basename(rel), tok, exp, act), file=sys.stderr)
+            if len(drift) > 40:
+                print('  …（还有 %d 处）' % (len(drift) - 40), file=sys.stderr)
+            print()
+            print('  若这是有意的修改，请跑 regen-docs.py --update-baseline 后再提交。', file=sys.stderr)
+            ok = False
+        if ok:
+            print('--check：结构区块 0 漂移，数字断言 0 漂移')
+        sys.exit(0 if ok else 1)
     else:
         print('已更新 %d 个文件:' % len(changed))
         for c in changed:
