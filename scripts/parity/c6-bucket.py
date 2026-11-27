@@ -250,9 +250,27 @@ def verify_from_facts():
     print()
     print('两侧各 43 源，阶段完成分布如上。正文质量类规则（6/7/8/9）不能用摘要复核，需要原始日志。')
 
+def run_quiet(label, patterns, retry_marker=None):
+    """同 run()，但不打印。供 regen-docs.py 调用。"""
+    picked = pick_logs(patterns, retry_marker)
+    out = {}
+    for num, (key, path, txt) in picked.items():
+        r = extract(txt)
+        b, why = classify(r)
+        out[num] = dict(bucket=b, why=why, chars=r['chars'],
+                        book_total=r['book_total'], toc_total=r['toc_total'],
+                        log=os.path.basename(path), score=key[0])
+    return out
+
+
 def main():
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     logs = os.path.join(root, 'out', 'logs', 'm0s3c')
+    if not os.path.isdir(logs):
+        print('ERROR: 找不到日志目录 %s' % logs, file=sys.stderr)
+        print('       本分类器需要原始日志（out/logs/m0s3c/）。', file=sys.stderr)
+        print('       若只看阶段摘要，请用 --verify-facts（读 docs/parity/data/m0s3c-source-facts.json）。', file=sys.stderr)
+        sys.exit(2)
     mine = run('我方', [os.path.join(logs, 'src-*.log')])
     oracle = run('oracle',
                  [os.path.join(logs, 'orc-src-*.log'), os.path.join(logs, 'orc2-src-*.log')],

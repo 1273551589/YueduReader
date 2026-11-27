@@ -5,7 +5,7 @@
 - 我方：`com.ayanami.reader.debug` **3.26112705debug**
 - 设备：`emulator-5554`，android-36 / arm64-v8a
 - 关键词：`修真`（43 源全部）
-- **分类器**：`out/c6-bucket-v3.py`（逐条实现 `source-distribution-m0.md` 第六节的 10 条规则）
+- **分类器**：`scripts/parity/c6-bucket.py`（逐条实现 `source-distribution-m0.md` 第六节的 10 条规则）
 - 两侧执行方式：同一套 `adb` 动作 + 同一个 `BookSourceDebugActivity`，**串行**、逐源独立 logcat
 
 > **本文件是 v3 终版。** 首版（v1）结论「43/43 完全一致，零差异」是**错的** ——
@@ -106,7 +106,7 @@ v3 改为：
 
 ```bash
 cd /Users/mac/Desktop/AI/阅读软件
-python3 out/c6-bucket-v3.py
+python3 scripts/parity/c6-bucket.py
 ```
 
 预期输出：
