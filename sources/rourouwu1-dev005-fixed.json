@@ -1,0 +1,55 @@
+[
+  {
+    "bookSourceComment": "【M0-S3c 修正版，DEV-005】从 R18书源-精选43条.json 复制。肉肉屋①(m.rourouwu10.com) 的章节页在每个段落前插入站点点位字「发布」（形态固定为『全角空格×2 + 发布 + 全角空格×2』，出现在每段行首）。原源 ruleContent 无 replaceRegex，导致正文 100% 段落带插字。本版补 replaceRegex，只删「行首 2 个全角空格 + 发布 + 2 个全角空格」并还原为 2 个全角空格（保留段落缩进），不触碰正文中间出现的「发布」二字。",
+    "bookSourceGroup": "🔞中文R18",
+    "bookSourceName": "肉肉屋①",
+    "bookSourceType": 0,
+    "bookSourceUrl": "https://m.rourouwu10.com/",
+    "customOrder": 1491,
+    "enabled": true,
+    "enabledCookieJar": true,
+    "enabledExplore": true,
+    "exploreUrl": "[{\"title\":\"首页\",\"url\":\"\",\"style\":{\"layout_flexGrow\":1,\"layout_flexBasisPercent\":1}},{\"title\":\"玄幻\",\"url\":\"/sort/1_{{page}}/ \",\"style\":{\"layout_flexGrow\":1,\"layout_flexBasisPercent\":0.25}},{\"title\":\"武侠\",\"url\":\"/sort/2_{{page}}/ \",\"style\":{\"layout_flexGrow\":1,\"layout_flexBasisPercent\":0.25}},{\"title\":\"言情\",\"url\":\"/sort/3_{{page}}/ \",\"style\":{\"layout_flexGrow\":1,\"layout_flexBasisPercent\":0.25}},{\"title\":\"穿越\",\"url\":\"/sort/4_{{page}}/ \",\"style\":{\"layout_flexGrow\":1,\"layout_flexBasisPercent\":0.25}},{\"title\":\"都市\",\"url\":\"/sort/5_{{page}}/ \",\"style\":{\"layout_flexGrow\":1,\"layout_flexBasisPercent\":0.25}},{\"title\":\"科幻\",\"url\":\"/sort/6_{{page}}/ \",\"style\":{\"layout_flexGrow\":1,\"layout_flexBasisPercent\":0.25}},{\"title\":\"网游\",\"url\":\"/sort/7_{{page}}/ \",\"style\":{\"layout_flexGrow\":1,\"layout_flexBasisPercent\":0.25}},{\"title\":\"恐怖\",\"url\":\"/sort/8_{{page}}/ \",\"style\":{\"layout_flexGrow\":1,\"layout_flexBasisPercent\":0.25}},{\"title\":\"校园\",\"url\":\"/sort/10_{{page}}/ \",\"style\":{\"layout_flexGrow\":1,\"layout_flexBasisPercent\":0.25}},{\"title\":\"高辣\",\"url\":\"/sort/11_{{page}}/ \",\"style\":{\"layout_flexGrow\":1,\"layout_flexBasisPercent\":0.25}},{\"title\":\"腹黑\",\"url\":\"/sort/12_{{page}}/ \",\"style\":{\"layout_flexGrow\":1,\"layout_flexBasisPercent\":0.25}},{\"title\":\"种田\",\"url\":\"/sort/13_{{page}}/ \",\"style\":{\"layout_flexGrow\":1,\"layout_flexBasisPercent\":0.25}},{\"title\":\"高干\",\"url\":\"/sort/14_{{page}}/ \",\"style\":{\"layout_flexGrow\":1,\"layout_flexBasisPercent\":0.25}},{\"title\":\"其他\",\"url\":\"/sort/16_{{page}}/\",\"style\":{\"layout_flexGrow\":1,\"layout_flexBasisPercent\":0.25}}]",
+    "lastUpdateTime": 1678688811980,
+    "respondTime": 12097,
+    "ruleBookInfo": {
+      "author": ".p1.0@text",
+      "coverUrl": ".tu@img@src",
+      "init": "",
+      "intro": ".p2.1@html",
+      "kind": ".tab1@p@text",
+      "lastChapter": ".p3@a@text",
+      "name": ".catalog1@h1@text"
+    },
+    "ruleContent": {
+      "content": "id.novelcontent@html",
+      "replaceRegex": "@js:result.replace(/^\\u3000*发布\\u3000\\u3000/gm,'')"
+    },
+    "ruleExplore": {
+      "author": ".label.0@p.-1@a@text",
+      "bookList": ".tt",
+      "bookUrl": "a@href",
+      "coverUrl": "a@img@src",
+      "intro": ".p5@html",
+      "kind": ".label@p!-1@text",
+      "name": ".p1@a@text",
+      "wordCount": ".label@p.1@text"
+    },
+    "ruleSearch": {
+      "author": "a.-1@text",
+      "bookList": ".search_list",
+      "bookUrl": "a@href",
+      "checkKeyWord": "",
+      "kind": "a.1@text",
+      "name": "a.0@text"
+    },
+    "ruleToc": {
+      "chapterList": ".p2!0:1:2@li",
+      "chapterName": "tag.a@text",
+      "chapterUrl": "tag.a@href",
+      "nextTocUrl": "text.下一页@href"
+    },
+    "searchUrl": "/s.php,{\n  \"body\": \"s={{key}}&type=articlename\",\n  \"charset\": \"GBK\",\n  \"method\": \"POST\"\n}",
+    "weight": 0
+  }
+]

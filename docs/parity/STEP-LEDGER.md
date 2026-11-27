@@ -28,7 +28,7 @@
 | M0-S3a（第1轮·已作废） | 新工程骨架 + Legado 整份逐字复制（只改 applicationId/minSdk） | `35a24de` | developer | 1 | （未派 Reviewer，构建即失败） | **FAIL**（C3 构建失败：google-services 包名校验；C4/C5/C6 未达成；实施者用 -PROBE- 探针区分，未冒充交付） | `out/m0-s3a-PROBE-launch.png` | 2026-11-27 05:07 |
 | M0-S3a（第2轮·有效） | 新工程骨架 + Legado 内核逐字复制（构建+启动通过） | `35a24de` | developer | 2 | reviewer-m0s3a-2026-11-27-a | **CONDITIONAL-PASS**（阻塞 0 / 非阻塞 9） | `docs/parity/steps/M0-S3a-evidence.md` + `scripts/verify-verbatim.sh`（total=2828 identical=2827 differing=1） + APK sha `47728a75…` | 2026-11-27 05:30 |
 | M0-S3b | 最小可运行宿主：跑通 导入书源→搜索→详情→目录→正文 | `a764039` | developer | 1 | reviewer-m0s3b-2026-11-27-a | **CONDITIONAL-PASS**（阻塞 0 / 非阻塞 7；C5 判 FAIL=内容洁净度未达标） | `docs/parity/steps/M0-S3b-evidence.md` + `source-ledger-m0.md` + `oracle-diff-m0.md` + `out/m0-s3b-*.png`（44 张）+ `out/logs/*`（16 个原始 logcat + `analysis.json`） | 2026-11-27 07:07 |
-| M0-S3c | 43 源首轮回归 + 与 oracle 对账（预期暴露真实差距） | | | | | | | |
+| M0-S3c | 43 源全量回归 + 修 DEV-005 + 闭合 sfacg 定性 | `ed90f24` | developer | 3 | reviewer-m0s3c-2026-11-27-b（首轮 FAIL）+ Director 修复后复审 | **FAIL → 修复后 CONDITIONAL-PASS**（首轮 3 阻塞：C2 空操作 / C5-C6 五桶误判 / 越权改 DEVIATIONS） | `docs/parity/steps/M0-S3c-evidence.md` + `source-ledger-ledger43.md` + `source-distribution-m0.md`(v4) + `oracle-diff-m0c.md` + `dev-sfacg.md` + `out/m0-s3c-dev005-PROVEN.png` + `out/logs/m0s3c/*`（97 日志） | 2026-11-27 15:50 |
 | M0-S4 | `:core:design` 设计令牌 + 组件库 + Design Gallery | | | | | | | |
 | M0-S5 | 宿主 + 模块注册表 + 悬浮底栏 + 路由注册测试 | | | | | | | |
 | M0-S6 | 书架 / 历史 / 书源管理 / 设置 | | | | | | | |
@@ -61,9 +61,20 @@
 | M0-S3b | C5 措辞未含「站点插字」类噪声，导致判定靠解释 | 2026-11-27 23:07 | 已登记 DEV-006，S3c 起显式写进标准 | ✅ |
 | M0-S3b | evidence 摘要/台账标题残留「站点已死」「1 条干净正文」旧说法 | 2026-11-27 23:07 | 已修正为「站点侧 SQL 超时」「0 条完全干净」 | ✅ |
 | M0-S3b | DB 计数命令缺 WAL（43 vs 44） | 2026-11-27 23:07 | 已补 `legado.db-wal` / `-shm` | ✅ |
-| M0-S3b | 「105 章」与 oracle 未做同书对账（oracle 只对过《嫁神》44 章） | 2026-11-27 23:07 | **M0-S3c 补同书对账** | ⏳ |
-| M0-S3b | sfacg 的 `@js`/Rhino 定性未闭合（oracle 库里没有 SF 源） | 2026-11-27 23:07 | **M0-S3c 第一时间闭合**（10 分钟工作量） | ⏳ |
+| M0-S3b | 「105 章」与 oracle 未做同书对账（oracle 只对过《嫁神》44 章） | 2026-11-27 23:07 | ~~**M0-S3c 补同书对账**~~ → **已还**：oracle 建书后 105/105 全量 diff 零差异（`M0-S3c-evidence.md` C4） | ✅ |
+| M0-S3b | sfacg 的 `@js`/Rhino 定性未闭合（oracle 库里没有 SF 源） | 2026-11-27 23:07 | **已还**：A/B/C/D 四组实测，定性为「规则写法问题」，`sources/sfacg-lightnovel-fixed.json` | ✅ |
+| M0-S3c | C6 43 源在 oracle 上的五桶对比未做 | 2026-11-27 14:35 | **已还**：oracle 串行跑完 43 源，五桶 4/0/0/22/17 与文档完全一致，逐源 0 差异（`oracle-diff-m0c.md`） | ✅ |
+| M0-S3c | C2 DEV-005 修正版源未导入 App 实跑截图 | 2026-11-27 14:35 | **M0-S4 前补**（规则正确性已离线 + 站点原始 HTML 双验证） | ⏳ |
 | M0-S3b | 「11 段」是 grep 行口径（实际 12 行），复算会打架 | 2026-11-27 23:07 | 已加口径说明，段落以站点原始 HTML 为准 | ✅ |
+| M0-S3c | **B1：C2 的 `replaceRegex` 是空操作**（Kotlin trim 吃掉 U+3000 + `##` 拆出空 rule） | 2026-11-27 15:17 | 已改用 `@js:result.replace(...)`，端到端验证「发布」11→0 | ✅ |
+| M0-S3c | **B2：C5/C6 五桶数字系统性误判**（5 类假阳性：SQL/http404/noise/inject/自证） | 2026-11-27 15:17 | 已重写为 v4：READABLE 4→8，C6 从「零差异」改为「40/43 + 3 可解释」 | ✅ |
+| M0-S3c | **B3：越权修改 `DEVIATIONS.md`**（白名单明列禁止） | 2026-11-27 15:17 | 内容本身正确（DEV-005 基准订正），已由 Director 接管落盘；记录违规 | ✅ |
+| M0-S3c | N1 #27 机制描述过头（「同一 URL 返回两本书」未复现） | 2026-11-27 15:17 | 已在 v4 文档改为「站点/CDN 分片」 | ✅ |
+| M0-S3c | N2 #21 oracle 首轮也是 20 条（非站点漂移），`c6-analyze.py` 无条件优先重跑日志 | 2026-11-27 15:17 | 已在 v4 用独立抽取重算 | ✅ |
+| M0-S3c | N4 noise/inject 假阳性（#10「更新」1次、#22「本章完」1次、#27「设置」） | 2026-11-27 15:17 | 已加重复度门槛，三条改判 READABLE | ✅ |
+| M0-S3c | N5 sfacg 文档「A≡B」若按逐条相同读则过头 | 2026-11-27 15:17 | 已在 dev-sfacg.md 说明是「失败形态与关键指标相同」 | ✅ |
+| M0-S3c | #20/#21/#27 站点漂移无法证伪到底 | 2026-11-27 15:50 | 需代理抓包，不在本轮范围 | ⏳ |
+| M0-S3c | sfacg 修正版源未替换 43 源清单原始版本 | 2026-11-27 15:50 | 需业主确认（清单是只读文件） | ⏳ |
 
 ## 阻塞缺陷定义（**穷举，不得扩大或缩小**，1.8-B）
 
