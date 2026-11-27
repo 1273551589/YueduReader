@@ -502,12 +502,21 @@ STRONG_PATTERNS = [
 # 存 sha256 前 16 位。任何一处数字变化都会改变指纹。
 # 这层的意义：即使上面的模式匹配漏了某种形式，指纹也会变。
 ALL_DIGITS = re.compile(r'\d+')
+# 【修 BD-1】中文数字同样承载结论（「两条」「七条」「三次」「五类」），
+# 只认 ASCII \d 会让「两条 → 七条」静默逃过。
+CN_NUM_CHARS = '零一二三四五六七八九十百千两半几'
+CN_NUM = re.compile(r'[%s]+' % CN_NUM_CHARS)
 
 
 def digit_fingerprint(text):
-    seq = ','.join(ALL_DIGITS.findall(text))
+    """全量数字序列指纹：ASCII 数字 + 中文数字，各自成序列后合并哈希。
+    任何一处数字（含中文数字）变化 → 指纹必变。"""
     import hashlib
-    return hashlib.sha256(seq.encode()).hexdigest()[:16], len(ALL_DIGITS.findall(text))
+    ascii_seq = ','.join(ALL_DIGITS.findall(text))
+    cn_seq = ','.join(CN_NUM.findall(text))
+    combined = ascii_seq + '||' + cn_seq
+    return (hashlib.sha256(combined.encode()).hexdigest()[:16],
+            len(ALL_DIGITS.findall(text)) + len(CN_NUM.findall(text)))
 
 
 def scan_numbers(text):
@@ -551,15 +560,18 @@ def build_baseline():
 def check_baseline(verbose=True):
     """对比当前文档与基线，返回 [(file, token, expected, actual)]"""
     if not os.path.exists(BASELINE_PATH):
-        if verbose:
-            print('WARN: 数字基线不存在（%s）。' % BASELINE_PATH, file=sys.stderr)
-            print('      首次使用请跑：python3 scripts/parity/regen-docs.py --update-baseline', file=sys.stderr)
-        return None
+        # 【修 BD-3】基线缺失 = fail-closed。以前 return None 被 `if drift:` 当作「无漂移」。
+        print('ERROR: 数字基线不存在：%s' % BASELINE_PATH, file=sys.stderr)
+        print('       基线是防篡改的锚点，缺失即视为失败（fail-closed）。', file=sys.stderr)
+        print('       首次使用请跑：python3 scripts/parity/regen-docs.py --update-baseline', file=sys.stderr)
+        return [('(baseline)', '[基线缺失]', 'exists', 'MISSING')]
     base = json.load(open(BASELINE_PATH))
     drift = []
     for rel in GUARDED_FILES:
         p2 = os.path.join(ROOT, rel)
         if not os.path.exists(p2):
+            # 【修 BD-2】受管文档被删除 = fail-closed，不能静默跳过
+            drift.append((rel, '[文档缺失]', 'exists', 'MISSING'))
             continue
         txt = open(p2).read()
         now = scan_numbers(txt)
@@ -567,8 +579,11 @@ def check_baseline(verbose=True):
         exp = rec.get('tokens', rec if isinstance(rec, dict) and 'tokens' not in rec else {})
         # 指纹比对（兜底层）
         fp, dn = digit_fingerprint(txt)
-        if rec.get('fingerprint') and fp != rec['fingerprint']:
-            drift.append((rel, '[指纹] 全量数字序列', rec.get('digit_count', '?'), dn))
+        if 'fingerprint' not in rec:
+            # 【修 BD-4】基线记录缺 fingerprint 键 = 兜底层被摘除 → 报错，不能静默跳过
+            drift.append((rel, '[指纹键缺失]', 'required', 'ABSENT'))
+        elif fp != rec['fingerprint']:
+            drift.append((rel, '[指纹] 数字序列', rec['fingerprint'][:8] + '…', fp[:8] + '…'))
         for tok, cnt in now.items():
             if tok not in exp:
                 drift.append((rel, tok, 0, cnt))

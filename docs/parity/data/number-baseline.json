@@ -1,7 +1,7 @@
 {
  "docs/parity/STEP-LEDGER.md": {
-  "digit_count": 905,
-  "fingerprint": "f684571b5a374457",
+  "digit_count": 1019,
+  "fingerprint": "e9a9bfacf5cc30f6",
   "tokens": {
    "arrow:READABLE=4>8": 2,
    "arrow:TintHelper=58>88": 1,
@@ -51,8 +51,8 @@
   }
  },
  "docs/parity/oracle-diff-m0c.md": {
-  "digit_count": 102,
-  "fingerprint": "5bd920a3796f0473",
+  "digit_count": 114,
+  "fingerprint": "f34b7e77acbaf874",
   "tokens": {
    "bold:105": 2,
    "bold:14": 2,
@@ -76,8 +76,8 @@
   }
  },
  "docs/parity/source-distribution-m0.md": {
-  "digit_count": 201,
-  "fingerprint": "7b9d2b4f83f124dc",
+  "digit_count": 230,
+  "fingerprint": "333e9e780f69960a",
   "tokens": {
    "assign:READABLE=8": 1,
    "bold:0": 2,
@@ -111,8 +111,8 @@
   }
  },
  "docs/parity/source-ledger-ledger43.md": {
-  "digit_count": 284,
-  "fingerprint": "03d3c53f57ae432a",
+  "digit_count": 296,
+  "fingerprint": "3c9c1ea09a39045c",
   "tokens": {
    "bold:14": 1,
    "bold:21": 1,
@@ -126,8 +126,8 @@
   }
  },
  "docs/parity/steps/M0-S3c-evidence.md": {
-  "digit_count": 525,
-  "fingerprint": "ac73fd9f2f976eb1",
+  "digit_count": 606,
+  "fingerprint": "1f0fe443086311ae",
   "tokens": {
    "arrow:md=5>5": 2,
    "assign:BOOKS=0": 1,
