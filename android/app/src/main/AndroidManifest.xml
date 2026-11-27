@@ -623,6 +623,12 @@
         <meta-data
             android:name="channel"
             android:value="${APP_CHANNEL_VALUE}" />
+        <!-- M0-S4：设计系统 Gallery（调试用，不导出；不进启动器） -->
+        <activity
+            android:name="com.ayanami.reader.design.gallery.GalleryActivity"
+            android:exported="false"
+            android:theme="@style/Theme.AppCompat.Light.NoActionBar" />
+
     </application>
 
     <queries>
@@ -644,13 +650,5 @@
             <data android:mimeType="text/plain" />
         </intent>
     </queries>
-
-    <!-- M0-S4：设计系统 Gallery（调试用，不导出） -->
-    <application>
-        <activity
-            android:name="com.ayanami.reader.design.gallery.GalleryActivity"
-            android:exported="false"
-            android:theme="@style/Theme.AppCompat.Light.NoActionBar" />
-    </application>
 
 </manifest>

@@ -266,9 +266,9 @@ Legado 的 `replaceRegex` 字段不是「纯正则字段」，而是**完整的�
 - **影响**：系列名的橙色饱和度随主题变，视觉上略淡。
 - **批准状态**：可接受。
 
-## DEV-016 — `scripts/verify-verbatim.sh` 白名单从 1 个扩到 4 个
+## DEV-016 — `scripts/verify-verbatim.sh` 白名单从 1 个扩到 5 个
 
-- **变更**：白名单新增 `gradle/libs.versions.toml`、`build.gradle`、`settings.gradle`；
+- **变更**：白名单新增 `gradle/libs.versions.toml`、`build.gradle`、`settings.gradle`、`app/src/main/AndroidManifest.xml`；
   并加 `core|core/*` 跳过规则（本项目自己新增的模块不在 Legado 模版里）。
 - **为什么必须**：M0-S4 要引入 Compose，必须动这三个构建文件。
 - **如何防滥用**：对这三个文件新增了 `check_build_files_additive_only()`——

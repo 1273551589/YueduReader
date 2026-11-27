@@ -2,6 +2,7 @@ package com.ayanami.reader.design.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -68,6 +69,7 @@ fun WaterfallCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(ShapeTokens.Card)
+            .minimumInteractiveComponentSize()
             .clickable(onClick = onClick)
             .semantics(mergeDescendants = true) {
                 contentDescription = buildString {

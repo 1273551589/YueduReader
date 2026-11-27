@@ -2,6 +2,7 @@ package com.ayanami.reader.design.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -39,7 +40,8 @@ fun TagPill(
         .semantics { contentDescription = "标签 $text" }
 
     if (onClick != null) {
-        m = m.clickable(onClick = onClick)
+        // 触摸目标 >= 48dp（C4 硬要求），视觉尺寸不变
+        m = m.minimumInteractiveComponentSize().clickable(onClick = onClick)
     }
 
     Text(

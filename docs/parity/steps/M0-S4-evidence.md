@@ -169,7 +169,61 @@ $ bash ./gradlew :core:design:compileDebugKotlin --rerun-tasks 2>&1 | grep -c "^
 
 ---
 
-## 过程中修过的两个真实缺陷（不是为了凑数）
+## 过程中修过的三个真实缺陷（不是为了凑数）
+
+### ★ 最严重的一个：manifest 用第二个 `<application>` 注册 Gallery，把整个 App 变成空壳
+
+**发现者**：Reviewer（R-M0S4-2026-11-27）。**这是本轮唯一的阻塞缺陷。**
+
+我把 GalleryActivity 追加到了 `</queries>` 之后、**新建了一个 `<application>` 块**：
+```xml
+    <queries> ... </queries>
+    <application>          <!-- ❌ 第二个 application 元素 -->
+        <activity android:name="...GalleryActivity" ... />
+    </application>
+</manifest>
+```
+
+**后果**：Android 只认第一个 `<application>`，第二个里的 activity 反而注册成功了，
+但**第一个 application 块的元数据被破坏** → Legado 全部 61 个 Activity 运行时不可解析：
+```
+$ adb shell am start -n com.ayanami.reader.debug/io.legado.app.ui.welcome.WelcomeActivity
+Error type 3 ... does not exist
+$ adb shell cmd package resolve-activity --brief .../WelcomeActivity
+No activity found
+$ adb shell monkey -p com.ayanami.reader.debug -c android.intent.category.LAUNCHER 1
+** No activities found to run, monkey aborted.
+（而 Gallery 反而 Status: ok）
+```
+
+**为什么构建仍然是绿的**：AAPT2 **不校验** `<application>` 只能出现一次，所以
+`assembleDebug` 照样 `BUILD SUCCESSFUL` —— 这是**假绿**。
+
+**为什么我一开始没发现**：我只验证了「Gallery 能打开 + 截图正常」，
+**没有验证 Legado 自己的 Activity 还能不能打开**。这正是「只测了自己写的东西」的陷阱。
+
+**修法**：删掉第二个 `<application>`，把 activity 插进真正的 `<application>` 块内
+（`</application>` 之前）。
+
+**修复后的三重验证**：
+```
+$ python3 -c "print(manifest.count('<application'))"
+1
+$ aapt2 dump xmltree app-app-debug.apk --file AndroidManifest.xml | grep -cE "^ *E: application"
+1
+$ adb shell cmd package resolve-activity --brief .../io.legado.app.ui.main.MainActivity
+com.ayanami.reader.debug/io.legado.app.ui.main.MainActivity      ← 恢复
+$ adb shell cmd package resolve-activity --brief .../GalleryActivity
+com.ayanami.reader.debug/com.ayanami.reader.design.gallery.GalleryActivity   ← 仍在
+$ adb shell am start -n .../io.legado.app.ui.welcome.WelcomeActivity
+→ 正常跳到 MainActivity，logcat 零 FATAL
+```
+截图 `out/m0-s4-legado-main.png`（书架上的《修真》正常显示）。
+
+**教训**：加 Activity 到别人的 manifest，必须验证「原来的入口还能进」。
+构建绿 ≠ 装机可用。
+
+### 其他两个
 
 1. **深色下顶栏「白底浅字」**：`enableEdgeToEdge()` 让内容顶到屏幕边缘，
    但系统栏图标仍是深色 → 深色主题下变成白底浅字，完全看不清。
@@ -185,6 +239,15 @@ $ bash ./gradlew :core:design:compileDebugKotlin --rerun-tasks 2>&1 | grep -c "^
 ## 未达成的项
 
 无。C1~C8 全部达成。
+
+## 审核后补修的非阻塞项
+
+| 项 | 修法 |
+|---|---|
+| `TagPill` 触摸目标仅 ~24dp | 加 `minimumInteractiveComponentSize()`（视觉尺寸不变，触摸区 ≥48dp） |
+| `WaterfallCard` 心形按钮 32dp | 同上 |
+| DEV-016 写「白名单 4 个」但实际 5 个 | 已改为 5 个并补上 manifest |
+| 账本 M0-S4 行仍 pending | 已回填（Verdict 仍留 pending 待复审） |
 
 ## 已登记的偏差（DEV-011 ~ DEV-016）
 
