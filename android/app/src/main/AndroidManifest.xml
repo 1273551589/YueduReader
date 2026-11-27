@@ -645,4 +645,12 @@
         </intent>
     </queries>
 
+    <!-- M0-S4：设计系统 Gallery（调试用，不导出） -->
+    <application>
+        <activity
+            android:name="com.ayanami.reader.design.gallery.GalleryActivity"
+            android:exported="false"
+            android:theme="@style/Theme.AppCompat.Light.NoActionBar" />
+    </application>
+
 </manifest>

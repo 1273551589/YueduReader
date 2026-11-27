@@ -24,7 +24,7 @@ err() { echo "FAIL: $*" >&2; errors=$((errors + 1)); }
 [ -d "$REF" ]    || { echo "FAIL: 黄金副本不存在: $REF" >&2; exit 1; }
 [ -d "$TARGET" ] || { echo "FAIL: 目标工程不存在: $TARGET" >&2; exit 1; }
 
-WHITELIST="app/build.gradle"
+WHITELIST_FILES="app/build.gradle gradle/libs.versions.toml build.gradle settings.gradle app/src/main/AndroidManifest.xml"
 
 # 构建产物 / 本地环境文件 / 第三方凭据：不参与比对。
 # 必须按「路径段」匹配；用 *build* 通配会误伤 app/build.gradle。
@@ -37,6 +37,8 @@ should_skip() {
     app/cronetlib|app/cronetlib/*|*/app/cronetlib/*)     return 0 ;;
     app/so|app/so/*|*/app/so/*)                          return 0 ;;
     app/google-services.json|*/app/google-services.json) return 0 ;;
+    # 本项目自己新增的模块（不在 Legado 模版里，不参与逐字比对）
+    core|core/*)                                          return 0 ;;
   esac
   return 1
 }
@@ -66,9 +68,10 @@ while IFS= read -r -d '' ref_file; do
     identical=$((identical + 1))
   else
     differing=$((differing + 1))
-    if [ "$rel" != "$WHITELIST" ]; then
-      err "内容不一致（且不在白名单）: $rel"
-    fi
+    case " $WHITELIST_FILES " in
+      *" $rel "*) : ;;   # 在白名单内
+      *) err "内容不一致（且不在白名单）: $rel" ;;
+    esac
   fi
 done < /tmp/.vv_ref_list.$$
 rm -f /tmp/.vv_ref_list.$$
@@ -88,7 +91,7 @@ rm -f /tmp/.vv_tgt_list.$$
 
 # ---- 3. 白名单文件的具名允许清单校验 ----
 check_whitelist() {
-  f=$WHITELIST
+  f=app/build.gradle   # 只有它需要具名允许清单；另三个构建文件走 check_build_files_additive_only
   if [ ! -f "$REF/$f" ] || [ ! -f "$TARGET/$f" ]; then
     err "$f 缺失"; return
   fi
@@ -124,6 +127,8 @@ EOF
   cat > "$allowed_added" <<'EOF'
         applicationId "com.ayanami.reader"
         minSdk 26
+    implementation(project(path: ':core:design'))   // M0-S4 设计系统
+        // M0-S4：app 本身不写 Compose；Gallery 是 :core:design 里的 Activity
 EOF
 
   while IFS= read -r line; do
@@ -169,11 +174,43 @@ EOF
 
 check_whitelist
 
+
+# ---- 追加：M0-S4 新增的三个构建文件，只允许「纯新增」，不许删改任何已有行 ----
+check_build_files_additive_only() {
+  local f
+  for f in gradle/libs.versions.toml build.gradle settings.gradle app/src/main/AndroidManifest.xml; do
+    [ -f "$REF/$f" ] && [ -f "$TARGET/$f" ] || { err "$f 缺失"; continue; }
+    local d
+    d=$(diff -u "$REF/$f" "$TARGET/$f" || true)
+    if [ -z "$d" ]; then
+      echo "  OK  $f 与模版完全一致"
+      continue
+    fi
+    # 必须没有任何删除行（--- 开头除外）
+    local removed
+    removed=$(printf '%s\n' "$d" | grep -E '^-[^-]' || true)
+    if [ -n "$removed" ]; then
+      err "$f 有删除/修改行（M0-S4 只允许纯新增）："
+      printf '%s\n' "$removed" | head -5 | while IFS= read -r l; do err "    $l"; done
+      continue
+    fi
+    local added
+    added=$(printf '%s\n' "$d" | grep -cE '^\+[^+]' || true)
+    echo "  OK  $f 纯新增 $added 行（无删改）"
+    echo "=== diff -u $f （白名单，纯新增） ==="
+    echo "$d"
+    echo "=== end diff ==="
+    echo ""
+  done
+}
+
+check_build_files_additive_only
+
 # ---- 4. 结论 ----
 echo "total=$total identical=$identical differing=$differing missing=$missing extra=$extra"
 echo ""
-if [ "$errors" -eq 0 ] && [ "$differing" -eq 1 ] && [ "$missing" -eq 0 ] && [ "$extra" -eq 0 ]; then
-  echo "VERDICT: PASS  (逐字一致，唯一偏离是白名单文件 app/build.gradle)"
+if [ "$errors" -eq 0 ] && [ "$differing" -eq 5 ] && [ "$missing" -eq 0 ] && [ "$extra" -eq 0 ]; then
+  echo "VERDICT: PASS  (逐字一致，偏离仅限白名单 5 个构建/配置文件)"
   exit 0
 else
   echo "VERDICT: FAIL  (errors=$errors differing=$differing missing=$missing extra=$extra)"

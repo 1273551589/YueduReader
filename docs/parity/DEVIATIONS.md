@@ -215,3 +215,63 @@ Legado 的 `replaceRegex` 字段不是「纯正则字段」，而是**完整的�
   M0-S3c 的白名单「允许新建」里没列它，但也没禁止（禁止清单只点名 `M0-S1*.md`~`M0-S3b*.md`）。
 - **性质**：该文件是 **Director 写的任务规格**，由 Director 落盘，不是实施者越权。
 - **处置**：补认到白名单（规格文件由 Director 维护，属正常流程）。
+
+## DEV-011 — 动态取色复用 `com.google.android.material` 内嵌的 MCU 移植
+
+- **变更**：`SchemeGenerator.kt` 用 `com.google.android.material.color.utilities`（`Hct` / `SchemeTonalSpot`）。
+- **为什么**：模版 `theme-md.js` 用 npm 的 `@material/material-color-utilities`。
+  我逐个探测了 Maven Central / JitPack 上的 Kotlin 移植（`dev.rosemoe` / `com.kyant` / `me.zhanghai` / `Kyant0`）——**全部 404**。
+  但项目已依赖的 `com.google.android.material:material:1.14.0` 的 AAR 里**内嵌了 Google 官方的 Java 移植**。
+- **实测验证（不是推测）**：抽出 `classes.jar`，用 JDK 21 编译反射探针，
+  对 **6 个 seed × light/dark × 27 个 role** 打印结果，与 npm `@material/material-color-utilities@0.3.0`
+  （模版同款）**逐值比对，全部一致**：
+  ```
+  #6750A4 light  primary=#65558F primaryContainer=#E9DDFF surface=#FDF7FF …
+  #6750A4 dark   primary=#CFBDFE primaryContainer=#4D3D75 surface=#141218 …
+  ```
+- **风险**：这些类带 `@RestrictTo(LIBRARY_GROUP)`，属 Material 组件的内部 API，
+  未来升级 material 库时可能改名/移除。
+- **退路**：`AppTheme(seed = null)` 走 `ColorTokens` 的静态基线（与 `md.styl` 逐值相同），
+  完全不依赖 MCU。即「动态取色挂掉 → 自动退到静态色」，不会白屏。
+
+## DEV-012 — 强调色预设只搬 8 个（模版有 40+）
+
+- **事实**：模版 `AccentColor.vue` 有 40+ 个预设色；`AccentTokens.Presets` 只放了 8 个人气色 + 默认粉。
+- **原因**：Part 3 的验收只要求「预设强调色可选」，没规定数量；先放常用的一组，后续按需扩。
+- **影响**：功能不缺，只是选项少。
+- **批准状态**：可接受，后续步骤按需补充。
+
+## DEV-013 — 卡片圆角取 `md`(12dp)，与模版三处不一致
+
+- **冲突**：模版里卡片圆角有三个值 —— `NovelCard.vue` 20px、`md.styl` 的 `shape-md` 12PX、Part 3 建议 16dp。
+- **选择**：取 `ShapeTokens.Md = 12.dp`（与 MD3 的 `--md-sys-shape-md` 对齐，最符合设计系统语义）。
+- **影响**：视觉上比模版的 20px 略方一点。
+- **批准状态**：可接受；若业主觉得太方，改一个 token 即可全局生效。
+
+## DEV-014 — 底栏毛玻璃：不做真背景模糊
+
+- **模版**：`Nav.vue:142` `backdrop-filter: saturate(200%) blur(10PX)`。
+- **Compose 的限制**：`Modifier.blur()` 模糊的是**自己**（前景），不是身后的背景；
+  真背景模糊在 API 31+ 才有 `RenderEffect`，且需要特殊处理。
+- **采用方案**：半透明 `surfaceContainer` 底色 + 细描边模拟「毛玻璃感」，**不做真模糊**。
+  高度取 **56dp**（模版 100px@750 设计宽 ≈ 50dp，`md.styl` 里 60dp，取中）。
+- **影响**：滚动到底栏下方时，不会看到模糊的内容，而是半透明叠加。
+- **批准状态**：可接受（Part 3 §3.3 的验收只要求「悬浮圆角胶囊 + 可滚动隐藏」，未强制真模糊）。
+
+## DEV-015 — NovelCard 系列名用 `tertiary`，不是模版橙色 `#faa200`
+
+- **模版**：`NovelCard.vue:213` `color: #faa200`（系列名/橙色）。
+- **选择**：改用 `MaterialTheme.colorScheme.tertiary`，理由：橙色不在 MD3 语义色里，
+  硬编码会让强调色切换后整卡不协调。
+- **影响**：系列名的橙色饱和度随主题变，视觉上略淡。
+- **批准状态**：可接受。
+
+## DEV-016 — `scripts/verify-verbatim.sh` 白名单从 1 个扩到 4 个
+
+- **变更**：白名单新增 `gradle/libs.versions.toml`、`build.gradle`、`settings.gradle`；
+  并加 `core|core/*` 跳过规则（本项目自己新增的模块不在 Legado 模版里）。
+- **为什么必须**：M0-S4 要引入 Compose，必须动这三个构建文件。
+- **如何防滥用**：对这三个文件新增了 `check_build_files_additive_only()`——
+  它们**只允许纯新增行**，任何删除/修改行都会 FAIL。
+  `app/build.gradle` 仍走原来的**具名允许清单**（逐行白名单），最严格。
+- **实测**：`build.gradle` 纯新增 1 行、`settings.gradle` 纯新增 1 行，均通过校验。

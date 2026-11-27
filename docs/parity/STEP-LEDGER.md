@@ -29,7 +29,7 @@
 | M0-S3a（第2轮·有效） | 新工程骨架 + Legado 内核逐字复制（构建+启动通过） | `35a24de` | developer | 2 | reviewer-m0s3a-2026-11-27-a | **CONDITIONAL-PASS**（阻塞 0 / 非阻塞 9） | `docs/parity/steps/M0-S3a-evidence.md` + `scripts/verify-verbatim.sh`（total=2828 identical=2827 differing=1） + APK sha `47728a75…` | 2026-11-27 05:30 |
 | M0-S3b | 最小可运行宿主：跑通 导入书源→搜索→详情→目录→正文 | `a764039` | developer | 1 | reviewer-m0s3b-2026-11-27-a | **CONDITIONAL-PASS**（阻塞 0 / 非阻塞 7；C5 判 FAIL=内容洁净度未达标） | `docs/parity/steps/M0-S3b-evidence.md` + `source-ledger-m0.md` + `oracle-diff-m0.md` + `out/m0-s3b-*.png`（44 张）+ `out/logs/*`（16 个原始 logcat + `analysis.json`） | 2026-11-27 07:07 |
 | M0-S3c | 43 源全量回归 + 修 DEV-005 + 闭合 sfacg 定性 | `ed90f24` | developer | 12 | b(FAIL) → c(FAIL) → d(FAIL) → e(FAIL) → f(FAIL) → g(FAIL) → r9(FAIL) → r10(FAIL) → r11(FAIL) → r12(FAIL) → **r13 PASS** | **PASS**（13 轮，全部阻塞已闭合） | `docs/parity/steps/M0-S3c-evidence.md` + `source-distribution-m0.md` + `oracle-diff-m0c.md` + `source-ledger-ledger43.md` + `dev-sfacg.md` + `data/{m0s3c-source-facts,number-baseline}.json` + `scripts/parity/{c6-bucket,regen-docs}.py` + `out/m0-s3c-dev005-PROVEN.png` | 2026-11-27 21:45 |
-| M0-S4 | `:core:design` 设计令牌 + 组件库 + Design Gallery | | | | | | | |
+| M0-S4 | `:core:design` 设计系统 + 组件库 + Design Gallery | `f403967` | Director | 1 | pending | pending | `docs/parity/steps/M0-S4-evidence.md` + `m0s4-tokens.md` + `out/m0-s4-gallery-{light,dark,scroll1,scroll2}.png` + `android/core/design/**`（22 文件） | 2026-11-27 23:10 |
 | M0-S5 | 宿主 + 模块注册表 + 悬浮底栏 + 路由注册测试 | | | | | | | |
 | M0-S6 | 书架 / 历史 / 书源管理 / 设置 | | | | | | | |
 | M0-S7 | 阅读器（AndroidView ReadView + Compose 菜单 + 3×3 点击区 + 首启引导） | | | | | | | |

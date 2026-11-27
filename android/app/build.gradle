@@ -105,6 +105,7 @@ android {
     buildFeatures {
         buildConfig = true
         viewBinding = true
+        // M0-S4：app 本身不写 Compose；Gallery 是 :core:design 里的 Activity
     }
     buildTypes {
         release {
@@ -302,6 +303,7 @@ dependencies {
     implementation(libs.jsoup)
     implementation(libs.json.path)
     implementation(libs.jsoupxpath)
+    implementation(project(path: ':core:design'))   // M0-S4 设计系统
     implementation(project(path: ':modules:book'))
     implementation(project(path: ':modules:rhino'))
 
