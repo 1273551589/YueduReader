@@ -38,3 +38,7 @@ android/local.properties
 # （project_id=legado-b3157、真实 api_key、4 个 oauth_client）。
 # 本项目已剥离 Firebase（DEV-003），该文件必须永不进版本库。
 android/app/google-services.json
+
+# Python 缓存
+__pycache__/
+*.pyc
