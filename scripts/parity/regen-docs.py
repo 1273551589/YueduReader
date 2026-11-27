@@ -457,13 +457,36 @@ def fix_paths(text):
 BASELINE_PATH = os.path.join(ROOT, 'docs', 'parity', 'data', 'number-baseline.json')
 
 # 受管文档（含结论级数字的）
-GUARDED_FILES = [
-    'docs/parity/source-distribution-m0.md',
-    'docs/parity/source-ledger-ledger43.md',
-    'docs/parity/oracle-diff-m0c.md',
-    'docs/parity/steps/M0-S3c-evidence.md',
-    'docs/parity/STEP-LEDGER.md',
+# 【修 FD-2】受守范围不再手写白名单 —— 用 glob 覆盖 docs/parity/**/*.md，
+# 减去显式排除清单。手写白名单的教训：5/23 份被守，另外 18 份里存着同一批
+# 判据数字的副本，改副本即静默通过（第四/七/十轮同一个失败模式三次复发）。
+PARITY_DIR = 'docs/parity'
+EXCLUDED_FILES = [
+    # 只排除「模版来源记录」——它是输入事实，不是结论，且不允许改
+    'docs/parity/SOURCES.md',
 ]
+# 历史文档也纳入守卫（它们里面的判据数字同样是结论的一部分，
+# 即使已被后续步骤取代，也不能被静默篡改 —— 见第十轮 FD-2）。
+
+
+def guarded_files():
+    """动态计算受守文件：docs/parity 下所有 .md（递归），排除 EXCLUDED_FILES"""
+    root = os.path.join(ROOT, PARITY_DIR)
+    out = []
+    for dirpath, _, filenames in os.walk(root):
+        for fn in sorted(filenames):
+            if not fn.endswith('.md'):
+                continue
+            rel = os.path.relpath(os.path.join(dirpath, fn), ROOT)
+            rel = rel.replace(os.sep, '/')
+            if rel in EXCLUDED_FILES:
+                continue
+            out.append(rel)
+    return sorted(out)
+
+
+# 兼容旧代码里对 GUARDED_FILES 的引用（改为函数调用点）
+GUARDED_FILES = None  # 见 guarded_files()
 
 # 结论级数字的提取规则：
 #   1) 表格里的黑体数字：  | **8** |
@@ -508,15 +531,22 @@ CN_NUM_CHARS = '零一二三四五六七八九十百千两半几'
 CN_NUM = re.compile(r'[%s]+' % CN_NUM_CHARS)
 
 
+# 【修 FD-1】结论词同样承载判据。只守数字会让「PASS → FAIL」静默通过
+# （C3 标题改成 FAIL 而 --check 输出「0 漂移」，等于文档可以自宣引擎退化）。
+VERDICT_TOKEN = re.compile(r'\b(CONDITIONAL-PASS|PASS|FAIL|DEFERRED|SPEC-DEFECT)\b')
+
+
 def digit_fingerprint(text):
-    """全量数字序列指纹：ASCII 数字 + 中文数字，各自成序列后合并哈希。
-    任何一处数字（含中文数字）变化 → 指纹必变。"""
+    """全量指纹：ASCII 数字 + 中文数字 + 结论词，各自成序列后合并哈希。
+    任何一处数字/中文数字/结论词变化 → 指纹必变。"""
     import hashlib
     ascii_seq = ','.join(ALL_DIGITS.findall(text))
     cn_seq = ','.join(CN_NUM.findall(text))
-    combined = ascii_seq + '||' + cn_seq
-    return (hashlib.sha256(combined.encode()).hexdigest()[:16],
-            len(ALL_DIGITS.findall(text)) + len(CN_NUM.findall(text)))
+    verdict_seq = ','.join(VERDICT_TOKEN.findall(text))
+    combined = ascii_seq + '||' + cn_seq + '||' + verdict_seq
+    n = (len(ALL_DIGITS.findall(text)) + len(CN_NUM.findall(text))
+         + len(VERDICT_TOKEN.findall(text)))
+    return hashlib.sha256(combined.encode()).hexdigest()[:16], n
 
 
 def scan_numbers(text):
@@ -541,13 +571,16 @@ def scan_numbers(text):
     for i, pat in enumerate(STRONG_PATTERNS):
         for m in pat.finditer(text):
             found['strong%d:%s' % (i, '|'.join(g for g in m.groups() if g))] += 1
+    # 【修 FD-1】结论词也作为 token，便于报错定位
+    for i, m in enumerate(VERDICT_TOKEN.finditer(text)):
+        found['verdict:%s@%d' % (m.group(1), i)] += 1
     return dict(found)
 
 
 def build_baseline():
     """扫描全部受管文档，生成基线"""
     base = {}
-    for rel in GUARDED_FILES:
+    for rel in guarded_files():
         p2 = os.path.join(ROOT, rel)
         if not os.path.exists(p2):
             continue
@@ -567,7 +600,12 @@ def check_baseline(verbose=True):
         return [('(baseline)', '[基线缺失]', 'exists', 'MISSING')]
     base = json.load(open(BASELINE_PATH))
     drift = []
-    for rel in GUARDED_FILES:
+    # 【修】先按基线里的记录检查「文件是否还在」——
+    # 如果只扫当前磁盘上的文件，删掉一份就永远不会被发现（glob 里没有它了）。
+    for rel in sorted(base.keys()):
+        if not os.path.exists(os.path.join(ROOT, rel)):
+            drift.append((rel, '[文档缺失]', 'exists', 'MISSING'))
+    for rel in guarded_files():
         p2 = os.path.join(ROOT, rel)
         if not os.path.exists(p2):
             # 【修 BD-2】受管文档被删除 = fail-closed，不能静默跳过
@@ -599,8 +637,8 @@ def write_baseline():
     base = build_baseline()
     os.makedirs(os.path.dirname(BASELINE_PATH), exist_ok=True)
     json.dump(base, open(BASELINE_PATH, 'w'), ensure_ascii=False, indent=1, sort_keys=True)
-    n = sum(len(v) for v in base.values())
-    print('数字基线已更新：%d 份文档 / %d 个数字断言 → %s' % (
+    n = sum(len(v.get('tokens', {})) for v in base.values())
+    print('数字基线已更新：%d 份文档 / %d 个 token 断言 / 每份含指纹（数字+中文数字+结论词）→ %s' % (
         len(base), n, os.path.relpath(BASELINE_PATH, ROOT)))
 
 
