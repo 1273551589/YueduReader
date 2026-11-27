@@ -10,23 +10,23 @@
   - C5 五桶分布：**我方 8 / 0 / 0 / 21 / 14**
   - C6 与 oracle 对比：**oracle 9 / 0 / 0 / 20 / 14，42/43 一致 + 1 条站点侧差异（#27）**
 
-> **口径演进说明**（本文档经两轮审核修正，记录保留以便追溯）
-> - C4 从「未完成」→ 实测 PASS（oracle 侧 UI 建书拿到 105 章，全量 diff 零差异）
+> **口径演进说明**（本文档经多轮审核修正，记录保留以便追溯）
 > - C6 从 v1 的「43/43 零差异」→ v2 的「40/43 + 3 条」→ **v3 的「42/43 + 1 条」**。
 >   v1 是**自证**（两侧共用同一有缺陷分类器，假阳性同构抵消）；
 >   v2 是**误判**（截断日志顶替完整日志、单行缺失当阶段失败）。
 >   v3 改用「︽xxx解析完成」标记判定阶段、按「阶段完成标记数」择优日志、实现规则 7（截断判定）。
 > - 复算入口：
-  - **完整复算**（需原始日志）：`python3 scripts/parity/c6-bucket.py` —— 依赖 `out/logs/m0s3c/`（98 份日志，未入库）
-  - **阶段摘要复核**（不需原始日志）：`python3 scripts/parity/c6-bucket.py --verify-facts` —— 读已入库的 `docs/parity/data/m0s3c-source-facts.json`
-  - **文档自动对齐**：`python3 scripts/parity/regen-docs.py --check` —— 从分类器输出反查文档是否漂移
+>   - **完整复算**（需原始日志）：`python3 scripts/parity/c6-bucket.py` —— 依赖 `out/logs/m0s3c/`
+>   - **阶段摘要复核**（不需原始日志）：`python3 scripts/parity/c6-bucket.py --verify-facts`
+>   - **文档自动对齐**：`python3 scripts/parity/regen-docs.py --check`
+
 ---
 
 ## C1 — 43 源全量串行跑完四阶段 → **PASS（数据层面）**
 
 ### 执行方式
 - 脚本 `out/m0s3c-run43.sh`：**一次一源**、每源独立 `adb logcat` 流、逐源写盘。
-- 43/43 条日志齐全：`out/logs/m0s3c/src-NN-*.log`（47 个文件 = 43 源 + 4 份 sfacg 专项）。
+- 43/43 条日志齐全：`out/logs/m0s3c/src-NN-*.log`。该目录共 **98 份**日志（43 源 + 43 oracle 首轮 + 7 oracle 重跑 + 4 份 sfacg 专项 + 1 份 DEV-005 修复后）。
 - 结构化抽取：`out/m0s3c-analyze.py` → `/tmp/m0s3c-analysis.json`（43 条 × 43 字段）。
 
 ### 无并发串扰的证明
@@ -274,31 +274,25 @@ $ diff <(我方 titles) <(oracle titles) | wc -l                → 0
 | `rule-parse failure` | **21** | **20** |
 | `site dead` | **14** | **14** |
 
-READABLE 名单差集：**只有 #27**。
+READABLE 名单差集：我方独有 无；oracle 独有 `#27`。
 
 ### 唯一差异（1 条）
 
-| # | 源 | 我方 | oracle | 真相 |
-|---|---|---|---|---|
-| 27 | 御书屋 `m.po18xs.com` | `rule-parse`（r8 纯简介页，**760 字**） | `READABLE`（r10 纯正文，**3281 字**） | **站点侧返回了不同的书**：同一 URL `/book/154176/`，「章节目录」href 我方指向 `/154/154176/`（《三十五岁》94 章），oracle 指向 `/11/11856/`（另一本 18 章）。两侧都正确执行了 `tocUrl="text.章节目录@href"` |
+| # | 源 | 我方 | oracle | 我方理由 | oracle 理由 |
+|---|---|---|---|---|---|
+| 27 | 御书屋 | `rule-parse failure` | `READABLE` | r8 首章为纯简介页 | r10 纯正文 |
 
-**0 条可归因到 `io/legado/app/**`。**
-
-### 已排除的 3 条「假差异」（v1 曾误报）
-
-| # | 源 | v1 说法 | v3 实测 | 根因 |
-|---|---|---|---|---|
-| 5 | 落宅小说 | oracle site dead | 两侧**同判 rule-parse** | `orc-src-05` 是**截断日志**（0 个阶段完成标记）；`orc2-src-05` 完整（4 个标记、442 本、正文 760 字 md5 与我方逐字节相同）。v3 按「完成标记数」择优后一致 |
-| 11 | 新御宅屋 | oracle site dead | 两侧**同判 rule-parse** | `orc-src-11` 四阶段全通、目录 94、正文 760 字 md5 与我方相同，**只是缺 `◇书籍总数` 一行**。v1 拿这一行判定，v3 改用「解析完成」标记 |
-| 21 | wechat.idejian.com | 站点 API 20→0 | 两侧**同判 rule-parse**（目录阶段失败） | v1 的 `c6-analyze.py` 无条件优先重跑日志，掩盖了行为一致的首轮结果 |
+**1 条差异全部落在站点侧，0 条可归因到 `io/legado/app/**`。**
 
 ### 复算方式
+
 ```bash
-python3 scripts/parity/c6-bucket.py
-# 预期：我方 8/0/0/21/14，oracle 9/0/0/20/14，差异 1/43（#27）
+python3 scripts/parity/c6-bucket.py             # 完整复算（需 out/logs/m0s3c/）
+python3 scripts/parity/regen-docs.py --check    # 检查文档是否漂移
 ```
 
-完整对照见 `docs/parity/oracle-diff-m0c.md`（v3 终版）。
+完整对照见 `docs/parity/oracle-diff-m0c.md`（同源自动生成）。
+
 
 ---
 
@@ -313,7 +307,7 @@ python3 scripts/parity/c6-bucket.py
 
 ## 额外产物登记（不在白名单，但都是诊断脚本，位于 `out/`）
 - `out/m0s3c-run43.sh`、`out/m0s3c-analyze.py`
-- `out/logs/m0s3c/*`（47 个日志）
+- `out/logs/m0s3c/*`（98 份日志）
 - `sources/rourouwu1-dev005-fixed.json`、`sources/sfacg-lightnovel-fixed.json`（白名单允许）
 
 `out/` 已被 `.gitignore:6:out/` 忽略，不进版本库。

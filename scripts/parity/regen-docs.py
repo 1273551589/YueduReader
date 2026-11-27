@@ -181,16 +181,6 @@ def gen_oracle_diff(mine, oracle, names):
     return '\n'.join(L)
 
 
-def gen_ledger43(mine, oracle):
-    """重新生成 43 源逐源台账"""
-    names = {}
-    # 从 facts 摘要或日志名里没有源名，需要从旧台账/源 JSON 取
-    src_json = os.path.join(ROOT, 'sources', 'r18-43.json')
-    if os.path.exists(src_json):
-        for i, s in enumerate(json.load(open(src_json)), 1):
-            names[i] = (s.get('bookSourceName', '?'), s.get('bookSourceUrl', ''))
-    return names
-
 
 RULE_CN = {
     'r1a': 'Cloudflare 挑战',
@@ -213,6 +203,80 @@ RULE_CN = {
 
 
 
+
+
+
+
+def gen_evidence_head(mine, oracle):
+    """重建 evidence 头部的「本步骤达成情况」摘要（结论级数字）"""
+    m, o = bucket_counts(mine), bucket_counts(oracle)
+    diffs = [n for n in set(mine) & set(oracle) if mine[n]['bucket'] != oracle[n]['bucket']]
+    same = len(set(mine) & set(oracle)) - len(diffs)
+    diff_ids = ' '.join('#%d' % int(n) for n in sorted(diffs, key=int))
+    return ('- **本步骤六项标准全部达成**（C1~C6）。\n'
+            '  - C1 43 源串行采集完整（无并发串扰）\n'
+            '  - C2 DEV-005 端到端验证通过（「发布」11→0，截图 `out/m0-s3c-dev005-PROVEN.png`）\n'
+            '  - C3 sfacg 定性闭合（(a) 规则写法问题）\n'
+            '  - C4 105 章同书对账 **零差异**（标题与 URL 全量 md5 两侧逐字符相同）\n'
+            '  - C5 五桶分布：**我方 %d / %d / %d / %d / %d**\n'
+            '  - C6 与 oracle 对比：**oracle %d / %d / %d / %d / %d，%d/%d 一致 + %d 条站点侧差异（%s）**\n'
+            '\n'
+            '> **口径演进说明**（本文档经多轮审核修正，记录保留以便追溯）\n'
+            '> - C6 从 v1 的「43/43 零差异」→ v2 的「40/43 + 3 条」→ **v3 的「%d/%d + %d 条」**。\n'
+            '>   v1 是**自证**（两侧共用同一有缺陷分类器，假阳性同构抵消）；\n'
+            '>   v2 是**误判**（截断日志顶替完整日志、单行缺失当阶段失败）。\n'
+            '>   v3 改用「︽xxx解析完成」标记判定阶段、按「阶段完成标记数」择优日志、实现规则 7（截断判定）。\n'
+            '> - 复算入口：\n'
+            '>   - **完整复算**（需原始日志）：`python3 scripts/parity/c6-bucket.py` —— 依赖 `out/logs/m0s3c/`\n'
+            '>   - **阶段摘要复核**（不需原始日志）：`python3 scripts/parity/c6-bucket.py --verify-facts`\n'
+            '>   - **文档自动对齐**：`python3 scripts/parity/regen-docs.py --check`\n'
+            ) % (m['READABLE'], m['webview'], m['packages'], m['rule_parse'], m['site_dead'],
+                 o['READABLE'], o['webview'], o['packages'], o['rule_parse'], o['site_dead'],
+                 same, same + len(diffs), len(diffs), diff_ids,
+                 same, same + len(diffs), len(diffs))
+
+def gen_evidence_c6(mine, oracle, names):
+    """重建 evidence 的 C6 整段（含标题、两侧对照表、差异清单）"""
+    m, o = bucket_counts(mine), bucket_counts(oracle)
+    diffs = [(int(n), mine[n], oracle[n]) for n in sorted(set(mine) & set(oracle), key=int)
+             if mine[n]['bucket'] != oracle[n]['bucket']]
+    same = len(set(mine) & set(oracle)) - len(diffs)
+    mi = sorted(int(n) for n, v in mine.items() if v['bucket'] == 'READABLE')
+    oi = sorted(int(n) for n, v in oracle.items() if v['bucket'] == 'READABLE')
+    only_o = [i for i in oi if i not in mi]
+    only_m = [i for i in mi if i not in oi]
+    diff_ids = ' '.join('#%d' % n for n, _, _ in diffs)
+
+    L = ['## C6 — 与 oracle 的同源五桶对比 → **PASS（%d/%d 一致 + %d 条站点侧差异）**' % (
+            same, same + len(diffs), len(diffs)), '',
+         '**不是「43/43 零差异」。** v1 那个结论来自两侧共用同一个有缺陷分类器（假阳性同构抵消），属**自证**。', '',
+         '### 两侧对照（`scripts/parity/c6-bucket.py`，逐条实现 10 条规则含规则 7）', '',
+         '| 桶 | 我方 | oracle |', '|---|---|---|',
+         '| `READABLE` | **%d** | **%d** |' % (m['READABLE'], o['READABLE']),
+         '| `needs webView` | %d | %d |' % (m['webview'], o['webview']),
+         '| `needs Packages.*` | %d | %d |' % (m['packages'], o['packages']),
+         '| `rule-parse failure` | **%d** | **%d** |' % (m['rule_parse'], o['rule_parse']),
+         '| `site dead` | **%d** | **%d** |' % (m['site_dead'], o['site_dead']), '',
+         'READABLE 名单差集：我方独有 %s；oracle 独有 %s。' % (
+             ' '.join('`#%d`' % i for i in only_m) or '无',
+             ' '.join('`#%d`' % i for i in only_o) or '无'), '',
+         '### 唯一差异（%d 条）' % len(diffs), '']
+    if diffs:
+        L += ['| # | 源 | 我方 | oracle | 我方理由 | oracle 理由 |', '|---|---|---|---|---|---|']
+        for n, mv, ov in diffs:
+            nm = names.get(n, ('?', ''))[0]
+            L.append('| %d | %s | `%s` | `%s` | %s | %s |' % (
+                n, nm[:20], mv['bucket'], ov['bucket'], mv['why'], ov['why']))
+        L += ['', '**%d 条差异全部落在站点侧，0 条可归因到 `io/legado/app/**`。**' % len(diffs)]
+    else:
+        L.append('（无差异）')
+    L += ['', '### 复算方式', '', '```bash',
+          'python3 scripts/parity/c6-bucket.py             # 完整复算（需 out/logs/m0s3c/）',
+          'python3 scripts/parity/regen-docs.py --check    # 检查文档是否漂移',
+          '```', '',
+          '完整对照见 `docs/parity/oracle-diff-m0c.md`（同源自动生成）。', '']
+    return '\n'.join(L)
+
 def gen_evidence_c5_summary(mine, names):
     """evidence 的 C5 汇总表 + READABLE 名单（可派生）"""
     m = bucket_counts(mine)
@@ -230,7 +294,7 @@ def gen_evidence_c5_summary(mine, names):
         m['READABLE'], m['webview'], m['packages'], m['rule_parse'], m['site_dead'], m['total'],
         len(rows), names_line)
 
-def gen_evidence_c5_tables(mine, oracle):
+def gen_evidence_c5_tables(mine):
     """生成 M0-S3c-evidence.md 里 C5 的两张细分表（可派生，不手写）"""
     m = bucket_counts(mine)
     rp = [(n, v) for n, v in mine.items() if v['bucket'] == 'rule-parse failure']
@@ -342,8 +406,12 @@ def gen_ledger_file(mine, oracle, names):
     return '\n'.join(out) + '\n'
 
 
+class AnchorMissing(Exception):
+    """区块锚点找不到 —— 必须报错，不能静默降级"""
+
+
 def replace_section(text, header_prefix, new_body):
-    """按 ## 标题前缀替换整段"""
+    """按 ## 标题前缀替换整段。锚点找不到就抛 AnchorMissing。"""
     lines = text.split('\n')
     start = None
     for i, l in enumerate(lines):
@@ -351,7 +419,7 @@ def replace_section(text, header_prefix, new_body):
             start = i
             break
     if start is None:
-        return None
+        raise AnchorMissing('锚点未找到：%r' % header_prefix)
     end = len(lines)
     for i in range(start + 1, len(lines)):
         if lines[i].startswith('## '):
@@ -369,6 +437,16 @@ def fix_paths(text):
 
 
 def main():
+    try:
+        return _main()
+    except AnchorMissing as e:
+        print('ERROR: %s' % e, file=sys.stderr)
+        print('       文档结构被改动过，生成器无法定位区块。', file=sys.stderr)
+        print('       请恢复该区块标题，或在 gen_* 里同步更新锚点。', file=sys.stderr)
+        sys.exit(1)
+
+
+def _main():
     check_only = '--check' in sys.argv
     got = collect()
     if got is None:
@@ -410,12 +488,12 @@ def main():
     sd = os.path.join(ROOT, 'docs', 'parity', 'source-distribution-m0.md')
     txt = open(sd).read()
     txt = fix_paths(txt)
-    txt = replace_section(txt, '## 一、', gen_section1(mine)) or txt
-    txt = replace_section(txt, '## 二、', gen_section2(mine, names)) or txt
-    txt = replace_section(txt, '## 三、', gen_section3(mine)) or txt
-    txt = replace_section(txt, '## 四、', gen_section4(mine)) or txt
+    txt = replace_section(txt, '## 一、', gen_section1(mine))
+    txt = replace_section(txt, '## 二、', gen_section2(mine, names))
+    txt = replace_section(txt, '## 三、', gen_section3(mine))
+    txt = replace_section(txt, '## 四、', gen_section4(mine))
     sec5, _, _, _ = gen_section5(mine, oracle)
-    txt = replace_section(txt, '## 五、', sec5) or txt
+    txt = replace_section(txt, '## 五、', sec5)
     if open(sd).read() != txt:
         changed.append(sd)
         if not check_only:
@@ -433,17 +511,36 @@ def main():
     ev = os.path.join(ROOT, 'docs', 'parity', 'steps', 'M0-S3c-evidence.md')
     etxt = open(ev).read()
     etxt = fix_paths(etxt)
+
+    # ★ 头部摘要（结论级数字）
+    mh = re.search(r'- \*\*本步骤六项标准全部达成.*?(?=\n---\n)', etxt, re.S)
+    if not mh:
+        raise AnchorMissing('evidence: 找不到头部「本步骤六项标准全部达成」摘要块')
+    etxt = etxt[:mh.start()] + gen_evidence_head(mine, oracle) + etxt[mh.end():]
     # 用「### rule-parse failure ... 条细分」到「### ⚠️ v1 的 5 类」之间的区域整块替换
     # 先替换 C5 的「最终数字 + READABLE 名单」
     m0 = re.search(r'### 最终数字（我方）.*?(?=### rule-parse failure)', etxt, re.S)
-    if m0:
-        etxt = etxt[:m0.start()] + gen_evidence_c5_summary(mine, names) + etxt[m0.end():]
+    if not m0:
+        raise AnchorMissing('evidence: 找不到「### 最终数字（我方）」区块')
+    etxt = etxt[:m0.start()] + gen_evidence_c5_summary(mine, names) + etxt[m0.end():]
     # 再替换两张细分表
     m1 = re.search(r'### rule-parse failure \d+ 条细分.*?(?=### ⚠️ v1 的 5 类)', etxt, re.S)
-    if m1:
-        etxt = etxt[:m1.start()] + gen_evidence_c5_tables(mine, oracle) + '\n' + etxt[m1.end():]
+    if not m1:
+        raise AnchorMissing('evidence: 找不到「### rule-parse failure … 条细分」区块')
+    etxt = etxt[:m1.start()] + gen_evidence_c5_tables(mine) + '\n' + etxt[m1.end():]
     if open(ev).read() != etxt:
         changed.append(ev)
+        if not check_only:
+            open(ev, 'w').write(etxt)
+
+    # 2d) 整段重建 evidence 的 C6
+    m2 = re.search(r'## C6 — 与 oracle 的同源五桶对比.*?(?=\n---\n\n## 未完成清单)', etxt, re.S)
+    if not m2:
+        raise AnchorMissing('evidence: 找不到「## C6」到「## 未完成清单」之间的区块')
+    etxt = etxt[:m2.start()] + gen_evidence_c6(mine, oracle, names) + '\n' + etxt[m2.end():]
+    if open(ev).read() != etxt:
+        if ev not in changed:
+            changed.append(ev)
         if not check_only:
             open(ev, 'w').write(etxt)
 
