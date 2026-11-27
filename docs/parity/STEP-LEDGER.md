@@ -111,9 +111,9 @@
 | M0-S3c | NB-1 指纹漂移文案打数字个数，排查时看不出改了什么 | 2026-11-27 20:45 | 改为打印指纹前 8 位 | ✅ |
 | M0-S3c | NB-2 三份旧文档（oracle-diff-m0.md / source-ledger-m0.md / parity-m0.md）不在守卫范围 | 2026-11-27 20:45 | 已纳入（守卫扩展到 22/23 份） | ✅ |
 | M0-S3c | **第十轮 FD-1：结论词 PASS/FAIL 不受守**（C3 标题改 FAIL 而 exit 0，等于文档可自宣引擎退化） | 2026-11-27 21:10 | 指纹纳入 VERDICT_TOKEN（PASS/FAIL/CONDITIONAL-PASS/DEFERRED/SPEC-DEFECT）；实测 C1/C2/C3/C5 标题翻转全部 exit 1 | ✅ |
-| M0-S3c | **第十轮 FD-2：受守只覆盖 5/23 份文档**，其余存着同一批判据数字副本 | 2026-11-27 21:10 | 改为 glob 动态扫描 docs/parity/**/*.md，只排除 SOURCES.md → 22/23 份、486 token 断言 | ✅ |
+| M0-S3c | **第十轮 FD-2：受守只覆盖 5/23 份文档**，其余存着同一批判据数字副本 | 2026-11-27 21:10 | 改为 glob 动态扫描 docs/parity/**/*.md，只排除 SOURCES.md → 22/23 份、500 token 断言 | ✅ |
 | M0-S3c | 改 glob 后「删文档」回归（glob 里没有它了，永不发现） | 2026-11-27 21:10 | check_baseline 增加「按基线记录反向核对文件存在」；删 3 份不同文档均 exit 1 | ✅ |
-| M0-S3c | NF-1 write_baseline 打印「15 个断言」实际 163（sum(len(v)) 数的是键数） | 2026-11-27 21:10 | 改为 sum(len(v['tokens']))；现报 486 | ✅ |
+| M0-S3c | NF-1 write_baseline 打印「15 个断言」实际 163（sum(len(v)) 数的是键数） | 2026-11-27 21:10 | 改为 sum(len(v['tokens']))；现报 500 | ✅ |
 
 ## 阻塞缺陷定义（**穷举，不得扩大或缩小**，1.8-B）
 

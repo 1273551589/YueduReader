@@ -815,4 +815,6 @@ def _main():
 
 
 if __name__ == '__main__':
-    main()
+    # 【修】必须传播退出码，否则 return 1 被丢弃，进程仍以 0 退出
+    # （第十二轮 BD-1：拒绝更新基线却 exit 0，链式调用/CI 会继续往下走）
+    sys.exit(main())
