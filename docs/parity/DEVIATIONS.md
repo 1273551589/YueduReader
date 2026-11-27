@@ -332,3 +332,36 @@ Legado 的 `replaceRegex` 字段不是「纯正则字段」，而是**完整的�
   2. 删除行**只允许**是 `WelcomeActivity` 的 intent-filter 那几行 + 注释
   3. `HostActivity` 必须已注册且带 `LAUNCHER`
 - **实测**：`VERDICT: PASS`，`differing=5 missing=0 extra=0`。
+
+## DEV-022 — `hostHasNoHardcodedModuleIds` 的三个残余绕过
+
+- **事实**：审核实测出 5 个绕过，修了 2 个（挪到新文件 / 改 id 声明格式），还剩 3 个：
+  - **拼接**：`if (id == "she" + "lf")` → 逃检
+  - **前缀**：`if (route.startsWith("shelf/"))` → 逃检（测试刻意只匹配裸 id 字面量，避免把路由前缀误判）
+  - **显示名**：`if (tab.name == "书架")` → 逃检（只查 id 不查 name）
+- **为什么不继续修**：这三个都需要真正的词法/语法分析（区分字符串拼接、前缀匹配、非 id 字段），
+  本质上是「静态文本检查」这个手段的上限。继续堆正则只会增加误报。
+- **真正的保证在哪**：**C7 的行为验收** —— 删掉一个模块真的少一个 tab（已实测，且宿主一个字没改）。
+  这说明架构本身是对的。静态测试是辅助，不是唯一防线。
+- **批准状态**：可接受。若将来发现有人用拼接绕过，应当在 code review 层面拦住，而不是加固正则。
+
+## DEV-023 — 「恢复 5 tab」在设备上未真正落地（证据准确性问题）
+
+- **事实**：C7 实验做完后，我恢复了 `ModuleCatalog.kt` 并重新构建，
+  但**没有重新安装到设备**。审核开始时机上装的仍是 4-tab 版本。
+- **后果**：仓库源码是干净的（`git status` 空），但「证据说恢复了 5 格」与设备实际状态不符。
+- **性质**：不是伪造（截图都是真的），是**恢复步骤遗漏 + 证据表述不严谨**。
+- **处置**：审核指出后已重装 HEAD 构建，现在设备是 5 tab。
+- **教训**：破坏性实验的「恢复」必须包含**设备层**（重装 APK），不能只恢复源码 + 重建。
+
+## DEV-024 — manifest 专用校验曾漏检新增行（安全含义），已修
+
+- **事实**：`check_manifest_moves_launcher_only()` 最初只校验**删除行**。
+  审核实测：往 manifest 里偷偷加 `android:exported="true"` 的 Activity、
+  新增 `READ_CONTACTS` 权限、修改已有 activity 的 `exported`/`theme` —— **全部 PASS**。
+- **为什么严重**：导出组件与权限是安全面，能无声增加。
+- **修法**：补三条检查
+  1. 新增行必须在具名允许清单内
+  2. **不许新增任何 `uses-permission`**
+  3. `android:exported="true"` 的新增数量 ≤ 2（WelcomeActivity 保留 + HostActivity 新增）
+- **实测**：注入 `READ_CONTACTS` 权限 → `FAIL: 新增了权限`。恢复后 PASS。

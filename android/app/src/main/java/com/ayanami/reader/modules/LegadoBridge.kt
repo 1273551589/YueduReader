@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import com.ayanami.reader.design.components.OutlinedCapsuleButton
 import com.ayanami.reader.design.theme.AppTheme
 import com.ayanami.reader.modsdk.HostServices
+import com.ayanami.reader.modsdk.LocalHostContentController
 
 /**
  * 「打开 Legado 引擎页面」的桥接 composable。
@@ -68,10 +69,19 @@ internal fun LegadoBridgeScreen(
         if (autoOpen || attempt > 0) open()
     }
 
+    val scrollState = rememberScrollState()
+
+    // 「再点当前 tab 回顶」：订阅宿主的信号（M0-S5 审核发现第一版是空操作）
+    val control = LocalHostContentController.current
+    val signal = control?.scrollToTopSignal ?: 0
+    LaunchedEffect(signal) {
+        if (signal > 0) scrollState.animateScrollTo(0)
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .padding(PaddingValues(horizontal = 20.dp, vertical = 24.dp)),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {

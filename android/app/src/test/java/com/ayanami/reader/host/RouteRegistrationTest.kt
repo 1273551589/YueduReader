@@ -170,17 +170,17 @@ class RouteRegistrationTest {
         val moduleIds = idsFromModuleCatalogSource()
         assertTrue("没能从 ModuleCatalog 源码里解析出模块 id，测试本身失效了", moduleIds.isNotEmpty())
 
-        val hostSources = listOf("HostActivity.kt", "HostScaffold.kt")
+        // 【修复 BYPASS-B】之前只扫两个硬编码文件名，
+        // 把硬编码挪到 host/ 包下第三个文件就能完全逃检。
+        // 现在扫 **host 包下所有 .kt**，新增文件自动被覆盖。
+        val hostFiles = findSourceFilesInPackage("host")
+        assertTrue("没找到 host 包下的源文件，测试本身失效了", hostFiles.isNotEmpty())
+
         val offenders = mutableListOf<String>()
 
-        for (name in hostSources) {
-            val file = findSourceFile(name)
+        for (file in hostFiles) {
             // 去掉 // 行注释与 /* */ 块注释后再检查，注释里可以提模块名
-            val code = file.readText()
-                .lineSequence()
-                .filterNot { it.trimStart().startsWith("//") }
-                .joinToString("\n")
-                .replace(Regex("""/\*[\s\S]*?\*/"""), "")
+            val code = stripComments(file.readText())
 
             for (id in moduleIds) {
                 // 只匹配「带引号的 id 字面量」，避免把 route 前缀（"shelf/home"）算进来
@@ -215,11 +215,21 @@ class RouteRegistrationTest {
             .toList()
 
         // 再到各模块文件里读 `override val id: String = "xxx"`
-        return moduleClasses.mapNotNull { cls ->
-            val f = findSourceFile("$cls.kt", required = false) ?: return@mapNotNull null
-            Regex("""override val id: String = "([^"]+)"""")
+        // 【修复 BYPASS-E】以前 `mapNotNull` 会**静默跳过**抽不到 id 的模块 ——
+        // 把 id 声明写成 `override val id:String="shelf"`（去空格）就逃检了。
+        // 现在抽不到就报错：宁可测试崩，也不能让某个模块悄悄脱离保护。
+        return moduleClasses.map { cls ->
+            val f = findSourceFileOrNull("$cls.kt")
+                ?: error("模块 $cls 的源文件找不到，无法抽取 id")
+            val id = Regex("""override\s+val\s+id\s*:\s*String\s*=\s*"([^"]+)"""")
                 .find(f.readText())
                 ?.groupValues?.get(1)
+                ?: error(
+                    "模块 $cls 里抽不到 `override val id: String = \"...\"`，\n" +
+                        "该模块会脱离 hostHasNoHardcodedModuleIds 的保护。\n" +
+                        "请保持 id 声明为单行 `override val id: String = \"...\"`。",
+                )
+            id
         }
     }
 
@@ -229,7 +239,25 @@ class RouteRegistrationTest {
      * 单测的工作目录是模块根（`:app`），源码在 `src/main/java/...` 下。
      * 用文件名递归查找，避免把包路径写死在测试里。
      */
-    private fun findSourceFile(fileName: String, required: Boolean = true): File {
+    /**
+     * 剥离代码里的注释。
+     *
+     * 【修复误报】以前只过滤「整行注释」（`trimStart().startsWith("//")`），
+     * 行尾注释 `val x = y // "shelf"` 会被误判成硬编码。
+     * 现在逐行剥掉 `//` 之后的部分，再整体去掉块注释。
+     *
+     * 注意：这个实现不处理字符串里出现的 `//`（如 `"http://"`）。宿主的源码里
+     * 没有这类字面量；若将来有，这条测试需要升级成真正的词法分析。
+     */
+    private fun stripComments(source: String): String =
+        source
+            .replace(Regex("""/\*[\s\S]*?\*/"""), "")     // 块注释
+            .lineSequence()
+            .map { line -> line.substringBefore("//") }     // 行尾/整行注释
+            .joinToString("\n")
+
+    /** 找某个包下的所有 .kt（用于 host 包全量扫描）。 */
+    private fun findSourceFilesInPackage(pkgDir: String): List<File> {
         val roots = listOf(
             File("src/main/java"),
             File("app/src/main/java"),
@@ -237,13 +265,31 @@ class RouteRegistrationTest {
         )
         for (root in roots) {
             if (!root.exists()) continue
-            root.walkTopDown()
-                .firstOrNull { it.isFile && it.name == fileName }
-                ?.let { return it }
+            val dir = File(root, "com/ayanami/reader/$pkgDir")
+            if (dir.isDirectory) {
+                return dir.walkTopDown()
+                    .filter { it.isFile && it.extension == "kt" }
+                    .toList()
+            }
         }
-        if (required) {
-            error("找不到源文件 $fileName（已试过 ${roots.map { it.absolutePath }}）")
-        }
-        return File(fileName)
+        return emptyList()
     }
+
+    private fun findSourceFileOrNull(fileName: String): File? {
+        val roots = listOf(
+            File("src/main/java"),
+            File("app/src/main/java"),
+            File("../app/src/main/java"),
+        )
+        for (root in roots) {
+            if (!root.exists()) continue
+            val hit = root.walkTopDown().firstOrNull { it.isFile && it.name == fileName }
+            if (hit != null) return hit
+        }
+        return null
+    }
+
+    private fun findSourceFile(fileName: String): File =
+        findSourceFileOrNull(fileName)
+            ?: error("找不到源文件 $fileName")
 }

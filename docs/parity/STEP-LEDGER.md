@@ -30,7 +30,7 @@
 | M0-S3b | 最小可运行宿主：跑通 导入书源→搜索→详情→目录→正文 | `a764039` | developer | 1 | reviewer-m0s3b-2026-11-27-a | **CONDITIONAL-PASS**（阻塞 0 / 非阻塞 7；C5 判 FAIL=内容洁净度未达标） | `docs/parity/steps/M0-S3b-evidence.md` + `source-ledger-m0.md` + `oracle-diff-m0.md` + `out/m0-s3b-*.png`（44 张）+ `out/logs/*`（16 个原始 logcat + `analysis.json`） | 2026-11-27 07:07 |
 | M0-S3c | 43 源全量回归 + 修 DEV-005 + 闭合 sfacg 定性 | `ed90f24` | developer | 12 | b(FAIL) → c(FAIL) → d(FAIL) → e(FAIL) → f(FAIL) → g(FAIL) → r9(FAIL) → r10(FAIL) → r11(FAIL) → r12(FAIL) → **r13 PASS** | **PASS**（13 轮，全部阻塞已闭合） | `docs/parity/steps/M0-S3c-evidence.md` + `source-distribution-m0.md` + `oracle-diff-m0c.md` + `source-ledger-ledger43.md` + `dev-sfacg.md` + `data/{m0s3c-source-facts,number-baseline}.json` + `scripts/parity/{c6-bucket,regen-docs}.py` + `out/m0-s3c-dev005-PROVEN.png` | 2026-11-27 21:45 |
 | M0-S4 | `:core:design` 设计系统 + 组件库 + Design Gallery | `f403967` | Director | 2 | R-M0S4-2026-11-27（FAIL：manifest 双 application 致 App 空壳）→ **R-M0S4-2026-11-27-b PASS** | **PASS**（2 轮） | `docs/parity/steps/M0-S4-evidence.md` + `m0s4-tokens.md` + `out/m0-s4-gallery-{light,dark,scroll1,scroll2}.png` + `out/m0-s4-legado-main.png` + `android/core/design/**` | 2026-11-27 24:10 |
-| M0-S5 | 宿主 + 模块注册表 + 悬浮底栏 + 路由注册测试 | `559eaa4` | Director | 1 | pending | pending | `docs/parity/steps/M0-S5-evidence.md` + `out/m0-s5-{host-home,tab-0..4,c7-four-tabs}.png` + `android/core/mod-sdk/**` + `android/app/.../{host,modules}/**` + `RouteRegistrationTest.kt` | 2026-11-28 02:25 |
+| M0-S5 | 宿主 + 模块注册表 + 悬浮底栏 + 路由注册测试 | `559eaa4` | Director | 2 | rv-m0s5-2026-11-28-a（FAIL：宽屏 rail 遮挡 / 回顶空操作）→ 修复后 pending复审 | pending（待复审） | `docs/parity/steps/M0-S5-evidence.md` + `out/m0-s5-{host-home,tab-0..4,c7-four-tabs,wide-rail-fixed,host-restored-5tabs}.png` + `android/core/mod-sdk/**` + `host/` + `modules/` + `RouteRegistrationTest.kt` | 2026-11-28 03:15 |
 | M0-S6 | 书架 / 历史 / 书源管理 / 设置 | | | | | | | |
 | M0-S7 | 阅读器（AndroidView ReadView + Compose 菜单 + 3×3 点击区 + 首启引导） | | | | | | | |
 | M0-S8 | 体检 + 后台巡检 + 43 源回归台账 | | | | | | | |
@@ -114,6 +114,20 @@
 | M0-S3c | **第十轮 FD-2：受守只覆盖 5/23 份文档**，其余存着同一批判据数字副本 | 2026-11-27 21:10 | 改为 glob 动态扫描 docs/parity/**/*.md，只排除 SOURCES.md → 22/23 份、500 token 断言 | ✅ |
 | M0-S3c | 改 glob 后「删文档」回归（glob 里没有它了，永不发现） | 2026-11-27 21:10 | check_baseline 增加「按基线记录反向核对文件存在」；删 3 份不同文档均 exit 1 | ✅ |
 | M0-S3c | NF-1 write_baseline 打印「15 个断言」实际 163（sum(len(v)) 数的是键数） | 2026-11-27 21:10 | 改为 sum(len(v['tokens']))；现报 500 | ✅ |
+| M0-S5 | `:app` 有 Compose 代码但没开 `compose = true`/没加 compiler 插件 → Kotlin 2.4 IR codegen 崩溃 | 2026-11-28 02:00 | 已开 compose + 加插件 | ✅ |
+| M0-S5 | 注册表为空（ModuleCatalog 从未被调用）→ 首屏「没有可用的功能模块」 | 2026-11-28 02:05 | HostActivity.ensureModulesRegistered() 带幂等保护 | ✅ |
+| M0-S5 | 桥接页 autoOpen=true 把用户立刻踢出宿主到 Legado MainActivity | 2026-11-28 02:07 | 改为 autoOpen=false，手动按钮 | ✅ |
+| M0-S5 | **审核 BD-1：宽屏 rail 遮挡内容区，「重新打开」按钮点不到** | 2026-11-28 03:00 | 内容区加 padding(start=80dp)；截图 wide-rail-fixed 已验证 | ✅ |
+| M0-S5 | **审核 BD-2：「再点当前 tab 回顶」是空操作**（信号零消费者） | 2026-11-28 03:00 | BridgeScreen + LegadoBridge 都订阅，消费者 0→2 | ✅ |
+| M0-S5 | 审核发现 BYPASS-B（硬编码挪到 host 包新文件即逃检） | 2026-11-28 03:00 | 改为扫 host 包全部 .kt；探针文件实测被抓 | ✅ |
+| M0-S5 | 审核发现 BYPASS-E（改 id 声明格式让抽取静默跳过） | 2026-11-28 03:00 | 抽不到 id 直接 error() | ✅ |
+| M0-S5 | 审核发现行尾注释误报 | 2026-11-28 03:00 | stripComments() 逐行剥 // 之后 | ✅ |
+| M0-S5 | **审核发现 manifest 校验漏检新增行**（可无声加权限/导出组件，安全含义） | 2026-11-28 03:05 | 补新增行清单 + 禁新增权限 + exported 上限；注入 READ_CONTACTS 实测 FAIL | ✅ |
+| M0-S5 | 审核发现设备被留在 4-tab 状态（DEV-023） | 2026-11-28 03:10 | 重装 HEAD 构建，实测 5 tab | ✅ |
+| M0-S5 | 测试源集 1 个 Elvis 警告 | 2026-11-28 03:12 | 拆成 findSourceFileOrNull + findSourceFile，0 警告 | ✅ |
+| **DEV-018** | **`upVersion`/`setLocalPassword`/`backupSync`/自动更新仍在 MainActivity**（靠 shelf/settings 桥接兜底）；M0-S6 换自研页面后这条链会断 | 2026-11-28 02:20 | **M0-S6 必须先迁移这些初始化，再动页面** | ⏳ |
+| **DEV-019** | **底栏滚动隐藏未实现**；`NavBarScrollState` 是零调用点死代码 | 2026-11-28 02:20 | **M0-S6 书架/书城换成真 Compose 列表后接上，否则删掉** | ⏳ |
+| **DEV-022** | `hostHasNoHardcodedModuleIds` 的 3 个残余绕过（拼接/前缀/显示名） | 2026-11-28 03:00 | 静态检查上限；真正保证是 C7 行为验收 | ⏳ |
 
 ## 阻塞缺陷定义（**穷举，不得扩大或缩小**，1.8-B）
 

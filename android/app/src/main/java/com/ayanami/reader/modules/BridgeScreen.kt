@@ -13,11 +13,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.ayanami.reader.design.components.OutlinedCapsuleButton
 import com.ayanami.reader.design.theme.AppTheme
 import com.ayanami.reader.modsdk.HostServices
+import com.ayanami.reader.modsdk.LocalHostContentController
 
 /**
  * 桥接页的公共外壳。
@@ -50,6 +52,15 @@ internal fun BridgeScreen(
 ) {
     val scheme = MaterialTheme.colorScheme
     val scrollState = rememberScrollState()
+
+    // 「再点当前 tab 回顶」：订阅宿主的信号，信号变化时滚回顶部。
+    // 没有这一行，宿主那边的 scrollToTopSignal 就是个没人听的广播
+    // （M0-S5 审核发现的第一版就是这样：机制在，用户点了一点反应都没有）。
+    val control = LocalHostContentController.current
+    val signal = control?.scrollToTopSignal ?: 0
+    LaunchedEffect(signal) {
+        if (signal > 0) scrollState.animateScrollTo(0)
+    }
 
     Column(
         modifier = modifier

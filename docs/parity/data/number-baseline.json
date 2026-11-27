@@ -1,7 +1,7 @@
 {
  "docs/parity/DEVIATIONS.md": {
-  "digit_count": 479,
-  "fingerprint": "19c7c5f75c4d64f3",
+  "digit_count": 505,
+  "fingerprint": "adee20248568d8e6",
   "tokens": {
    "arrow:不是=2205>2183": 1,
    "arrow:对账基准是=674>630": 1,
@@ -26,7 +26,10 @@
    "verdict:FAIL@2": 1,
    "verdict:FAIL@3": 1,
    "verdict:FAIL@4": 1,
+   "verdict:FAIL@7": 1,
    "verdict:PASS@5": 1,
+   "verdict:PASS@6": 1,
+   "verdict:PASS@8": 1,
    "verdict:SPEC-DEFECT@0": 1,
    "verdict:SPEC-DEFECT@1": 1
   }
@@ -44,12 +47,13 @@
   }
  },
  "docs/parity/STEP-LEDGER.md": {
-  "digit_count": 1150,
-  "fingerprint": "dc60b35657e605a7",
+  "digit_count": 1275,
+  "fingerprint": "d0205505d5ce01ef",
   "tokens": {
    "arrow:READABLE=4>8": 2,
    "arrow:TintHelper=58>88": 1,
    "arrow:orPreference=19>22": 1,
+   "arrow:消费者=0>2": 1,
    "arrow:行号=66>65": 1,
    "assign:BOOKS=0": 1,
    "bare:21oracle": 1,
@@ -102,13 +106,13 @@
    "verdict:CONDITIONAL-PASS@11": 1,
    "verdict:CONDITIONAL-PASS@12": 1,
    "verdict:CONDITIONAL-PASS@2": 1,
-   "verdict:CONDITIONAL-PASS@36": 1,
+   "verdict:CONDITIONAL-PASS@37": 1,
    "verdict:CONDITIONAL-PASS@5": 1,
    "verdict:CONDITIONAL-PASS@7": 1,
    "verdict:CONDITIONAL-PASS@8": 1,
    "verdict:CONDITIONAL-PASS@9": 1,
-   "verdict:DEFERRED@37": 1,
-   "verdict:DEFERRED@40": 1,
+   "verdict:DEFERRED@38": 1,
+   "verdict:DEFERRED@42": 1,
    "verdict:FAIL@10": 1,
    "verdict:FAIL@13": 1,
    "verdict:FAIL@14": 1,
@@ -124,24 +128,26 @@
    "verdict:FAIL@26": 1,
    "verdict:FAIL@29": 1,
    "verdict:FAIL@3": 1,
-   "verdict:FAIL@32": 1,
+   "verdict:FAIL@30": 1,
    "verdict:FAIL@33": 1,
-   "verdict:FAIL@35": 1,
-   "verdict:FAIL@41": 1,
-   "verdict:FAIL@42": 1,
+   "verdict:FAIL@34": 1,
+   "verdict:FAIL@36": 1,
+   "verdict:FAIL@40": 1,
+   "verdict:FAIL@43": 1,
+   "verdict:FAIL@44": 1,
    "verdict:FAIL@6": 1,
    "verdict:PASS@0": 1,
    "verdict:PASS@24": 1,
    "verdict:PASS@25": 1,
    "verdict:PASS@27": 1,
    "verdict:PASS@28": 1,
-   "verdict:PASS@31": 1,
-   "verdict:PASS@34": 1,
+   "verdict:PASS@32": 1,
+   "verdict:PASS@35": 1,
    "verdict:PASS@4": 1,
-   "verdict:PASS@43": 1,
-   "verdict:SPEC-DEFECT@30": 1,
-   "verdict:SPEC-DEFECT@38": 1,
-   "verdict:SPEC-DEFECT@39": 1
+   "verdict:PASS@45": 1,
+   "verdict:SPEC-DEFECT@31": 1,
+   "verdict:SPEC-DEFECT@39": 1,
+   "verdict:SPEC-DEFECT@41": 1
   }
  },
  "docs/parity/dev-sfacg.md": {
@@ -689,9 +695,10 @@
   }
  },
  "docs/parity/steps/M0-S5-evidence.md": {
-  "digit_count": 172,
-  "fingerprint": "08f519b3ab9e1345",
+  "digit_count": 214,
+  "fingerprint": "67cf8ac698ab87bc",
   "tokens": {
+   "arrow:消费者从=0>2": 1,
    "bold:0": 1,
    "verdict:PASS@0": 1,
    "verdict:PASS@1": 1,
@@ -700,7 +707,9 @@
    "verdict:PASS@4": 1,
    "verdict:PASS@5": 1,
    "verdict:PASS@6": 1,
-   "verdict:PASS@7": 1
+   "verdict:PASS@7": 1,
+   "verdict:PASS@8": 1,
+   "verdict:PASS@9": 1
   }
  },
  "docs/parity/steps/M0-S5.md": {

@@ -82,7 +82,11 @@ fun HostScaffold(
     val form = currentNavForm()
 
     AppTheme {
+        // 底栏形态：内容留出底部空间（胶囊是悬浮的）。
+        // Rail 形态：内容留出**左侧**空间 —— 否则 80dp 宽的 rail 会把标题和按钮整个盖住
+        // （M0-S5 审核实测发现的真缺陷：宽屏下「重新打开」按钮点不到）。
         val contentBottomPadding = if (form == NavForm.Bottom) 96.dp else 0.dp
+        val contentStartPadding = if (form == NavForm.Rail) NavRailWidth else 0.dp
 
         Box(modifier = modifier.fillMaxSize()) {
             // ---------- 内容区 ----------
@@ -93,7 +97,12 @@ fun HostScaffold(
             }
 
             CompositionLocalProvider(LocalHostContentController provides controller) {
-                Box(Modifier.fillMaxSize().safeDrawingPadding().padding(bottom = contentBottomPadding)) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .safeDrawingPadding()
+                        .padding(start = contentStartPadding, bottom = contentBottomPadding),
+                ) {
                     val route = FeatureModuleRegistry.routeFor(selectedRoute)
                     if (route == null) {
                         MissingRoutePlaceholder(selectedRoute)
@@ -195,3 +204,11 @@ private fun MissingRoutePlaceholder(routeKey: String) {
         )
     }
 }
+
+/**
+ * 宽屏 rail 的宽度。
+ *
+ * 必须与 `NavRail` 内部的 `widthIn(min = 80.dp, max = 80.dp)` 保持一致 ——
+ * 内容区靠它算左侧留白。将来若把 rail 宽度做成可配置，这里是唯一需要改的地方。
+ */
+private val NavRailWidth = 80.dp

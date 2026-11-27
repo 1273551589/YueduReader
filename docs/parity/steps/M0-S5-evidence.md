@@ -77,14 +77,38 @@ FeatureModuleRegistry（只记「谁注册了」）
 `ensureModulesRegistered()` 做了幂等保护（Activity 重建时不重复注册，
 否则会命中 `require` 抛异常）。
 
-## C4 — 悬浮底栏 → **部分达成**
+## C4 — 悬浮底栏 → **PASS（审核后修复 2 个阻塞缺陷）**
 
 | 行为 | 状态 | 证据 |
 |---|---|---|
 | 五格底栏，胶囊形，选中项淡色 pill | ✅ | `out/m0-s5-host-home.png` |
-| 再点当前 tab 回顶 | ✅ 实现了信号机制 | `HostContentController.scrollToTopSignal`，模块可通过 `LocalHostContentController` 订阅 |
+| 再点当前 tab 回顶 | ✅ **审核后修复** | 两个桥接页都订阅了 `LocalHostContentController`，消费者从 0 → 2 |
 | **滚动隐藏** | ⚠️ **未实现** | 见 DEV-019 |
-| 宽屏 → 左侧 rail | ✅ 实现了组件 | `NavRail.kt` + `currentNavForm()`；但 M0-S5 的内容区多是桥接页，**未实测宽屏切换** |
+| 宽屏 → 左侧 rail | ✅ **审核后修复** | 内容区加 `padding(start = 80.dp)`，`out/m0-s5-wide-rail-fixed.png` |
+
+### 审核发现并已修复的两个阻塞缺陷
+
+**BD-1：宽屏 rail 遮挡内容区（按钮点不到）**
+- **现象**：`wm size 2000x1200` 下，左侧 80dp rail 直接叠在内容上，
+  「书架」标题、「重新打开」按钮**全部被盖住无法点击**。
+- **根因**：`contentBottomPadding` 只对 `NavForm.Bottom` 生效（Rail 时给 0），
+  内容区**没有 `padding(start = ...)`**，而 `NavRail` 用 `Modifier.align(CenterStart)` 叠层。
+- **修法**：加 `contentStartPadding = if (form == NavForm.Rail) NavRailWidth else 0.dp`，
+  并把 `NavRailWidth = 80.dp` 提成常量（与 `NavRail.kt` 内部的 `widthIn` 对齐）。
+- **验证**：`out/m0-s5-wide-rail-fixed.png` —— rail 在左，内容从 x=80dp 开始，
+  标题与按钮全部可见。
+
+**BD-2：「再点当前 tab 回顶」是空操作**
+- **现象**：`scrollToTopSignal += 1` 每次都在自增，但**没有任何 composable 订阅它**。
+  用户点当前 tab，页面毫无反应。
+- **根因**：`LocalHostContentController` 只有定义（SDK）和提供（HostScaffold），**零消费者**。
+- **修法**：在 `BridgeScreen.kt` 与 `LegadoBridge.kt` 里加订阅：
+  ```kotlin
+  val control = LocalHostContentController.current
+  val signal = control?.scrollToTopSignal ?: 0
+  LaunchedEffect(signal) { if (signal > 0) scrollState.animateScrollTo(0) }
+  ```
+- **验证**：`grep -rln "LocalHostContentController.current"` 现在命中这两个文件（之前是 0）。
 
 **关于滚动隐藏为什么没做**（如实说明）：
 M0-S5 的内容区大部分不是 `LazyColumn`（shelf/search/settings 是桥接卡片刻，
@@ -105,6 +129,28 @@ RouteRegistrationTest: tests=7 failures=0 errors=0 skipped=0
   - unknownRouteReturnsNull
   - hostHasNoHardcodedModuleIds      ★ R-ARC-2 的机器化判定
 ```
+
+### 审核发现的 5 个绕过 + 1 个误报，已修其中 3 个
+
+| 编号 | 绕过方式 | 修前 | 修后 |
+|---|---|---|---|
+| BYPASS-A | `"she" + "lf"` 字符串拼接 | 逃检 | ⚠️ 未修（需词法分析，见下） |
+| **BYPASS-B** | 把硬编码挪到 `host/` 包下**新文件** | 逃检 | ✅ **已修**：改为扫 `host` 包全部 `.kt` |
+| BYPASS-C | `startsWith("shelf/")` | 逃检 | ⚠️ 未修（同上） |
+| BYPASS-D | 用中文显示名 `"书架"` | 逃检 | ⚠️ 未修（同上） |
+| **BYPASS-E** | 改 id 声明格式让抽取失败 | 静默跳过该模块 | ✅ **已修**：抽不到 id 直接 `error()` |
+| **误报 FP-1** | 行尾注释 `val x = y // "shelf"` | 误判为硬编码 | ✅ **已修**：`stripComments()` 逐行剥 `//` 之后 |
+
+**BYPASS-B 的实测验证**：新建 `host/HostRoutingProbe.kt` 写
+`when (id) { "shelf" -> ... }` → `hostHasNoHardcodedModuleIds FAILED`（修前是 PASS）。
+
+**误报修复的实测验证**：在 `HostScaffold.kt` 加行尾注释 `// 0 是 "shelf"，第一个 tab`
+→ 测试 **BUILD SUCCESSFUL**（修前是 FAILED）。
+
+**剩下三个绕过为什么没修**：它们需要真正的词法分析（区分字符串拼接、前缀匹配、非 id 字段），
+本质上是「静态文本检查」这个手段的上限。**真正的保证来自 C7 的行为验收**：
+删模块真的少 tab（已实测），说明架构本身是对的；测试只是辅助。
+已登记 **DEV-022**。
 
 ### ★ `hostHasNoHardcodedModuleIds` 的变异测试（证明它不是纸糊的）
 
@@ -239,6 +285,9 @@ composer 缺失 → IR codegen 阶段崩溃，报错信息完全指不到真正�
 - **DEV-019** 底栏滚动隐藏未实现（内容区无列表）
 - **DEV-020** 「零警告」按新增增量判（Legado 既有 96 个警告）
 - **DEV-021** verify-verbatim 新增 `com/ayanami/reader` 与 `core` 跳过规则 + manifest 专用校验
+- **DEV-022** `hostHasNoHardcodedModuleIds` 的 3 个残余绕过（字符串拼接/前缀匹配/显示名）是静态检查的上限，
+  真正的保证来自 C7 的行为验收
+- **DEV-023** 「恢复 5 tab」这一步在设备上没有真正落地（仓库源码干净，但 APK 与设备停在 4-tab 状态），审核指出后已重装
 
 ## 硬约束核对
 

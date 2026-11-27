@@ -263,6 +263,57 @@ EOF
     echo "  OK  $f  删除行仅限 WelcomeActivity 的 intent-filter"
   fi
 
+  # 2b) 新增行也必须在具名允许清单内
+  # （审核实测：以前只查删除行，往 manifest 里偷偷加 exported=true 的 Activity
+  #  或新权限都能通过 —— 这有安全含义）
+  local added_bad=""
+  while IFS= read -r line; do
+    [ -z "$line" ] && continue
+    case "$line" in
+      # M0-S5：欢迎页降级为普通 activity（去掉 intent-filter 后的收尾）
+      *'<!-- 原主入口'*|*'<!-- M0-S5'*|*'<!--'*|*'-->'*) ;;
+      *'com.ayanami.reader.host.HostActivity'*) ;;
+      *'android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"'*) ;;
+      *'android:windowSoftInputMode="adjustResize"'*) ;;
+      *'<intent-filter>'*|*'</intent-filter>'*) ;;
+      *'android.intent.action.MAIN'*|*'android.intent.category.LAUNCHER'*|'') ;;
+      *'android:exported="true"'*) ;;
+      *'android:theme="@style/AppTheme.Light"'*) ;;
+      *'</activity>'*) ;;
+      # M0-S4：设计系统 Gallery（调试用，不导出）
+      *'com.ayanami.reader.design.gallery.GalleryActivity'*) ;;
+      *'android:exported="false"'*) ;;
+      *'android:theme="@style/Theme.AppCompat.Light.NoActionBar"'*) ;;
+      *'android:theme="@style/AppTheme.Welcome" />'*) ;;   # 欢迎页去掉 intent-filter 的收尾
+      *'<activity'*) ;;
+      *) added_bad="$added_bad\n$line" ;;
+    esac
+  done <<EOF
+$(printf '%s\n' "$d" | grep -E '^\+[^+]' | sed 's/^+//' || true)
+EOF
+  if [ -n "$added_bad" ]; then
+    err "$f 有非预期新增行：$added_bad"
+  else
+    echo "  OK  $f  新增行均在允许清单内"
+  fi
+
+  # 2c) 权限不许新增（安全）
+  local added_perms
+  added_perms=$(printf '%s\n' "$d" | grep -E '^\+.*uses-permission' || true)
+  if [ -n "$added_perms" ]; then
+    err "$f 新增了权限：$added_perms"
+  else
+    echo "  OK  $f  未新增任何权限"
+  fi
+
+  # 2d) 不许新增 exported=true 的组件（安全）
+  local added_exported
+  added_exported=$(printf '%s\n' "$d" | grep -cE '^\+.*android:exported="true"' || true)
+  local allowed_exported=2   # WelcomeActivity(原有保留) + HostActivity(新增)
+  if [ "$added_exported" -gt "$allowed_exported" ]; then
+    err "$f 新增了过多 exported=true（$added_exported > $allowed_exported）"
+  fi
+
   # 3) 必须存在 HostActivity 且带 MAIN/LAUNCHER
   if ! grep -q 'com.ayanami.reader.host.HostActivity' "$TARGET/$f"; then
     err "$f 缺少 HostActivity 注册"
