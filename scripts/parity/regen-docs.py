@@ -469,9 +469,22 @@ GUARDED_FILES = [
 #   1) 表格里的黑体数字：  | **8** |
 #   2) 比率：            42/43、4/0/0/22/17
 #   3) 明确的计数短语：   「105 章」「8 条」「98 份」「2345」
-TABLE_NUM = re.compile(r'\|\s*\*\*(\d[\d,/，。]*)\*\*\s*\|')
+# 【修复 BD-1】原正则 `\|\s*\*\*(...)\*\*\s*\|` 会把右侧的 `|` 吃掉，
+# 导致同一行第二个黑体数字没有 `|` 可锚定，只守住第一个（漏 22%）。
+# 改为只匹配「**数字**」本身，不加 `|` 边界 —— 所有黑体数字都受守。
+BOLD_NUM = re.compile(r'\*\*\s*(\d[\d,/，。\s]*?)\s*\*\*')
+# 保留旧名以兼容，但语义已改
+TABLE_NUM = BOLD_NUM
 RATIO = re.compile(r'\b(\d{1,3}/\d{1,3}(?:/\d{1,3})*)\b')
+# 【修复 BD-2】带空格的比率 `105 / 104`、以及 `**数字**（…）` 后的括号内数字
+SPACED_RATIO = re.compile(r'(\d{1,4}\s*/\s*\d{1,4}(?:\s*/\s*\d{1,4})*)')
 COUNT_CN = re.compile(r'(\d{1,6})\s*(章|条|份|源|次|秒|字)')
+# 大写变量赋值 BOOKS=0 / TOTAL=43 等
+ASSIGN_NUM = re.compile(r'\b([A-Z][A-Z_]{2,})\s*=\s*(\d{1,6})\b')
+# 「X 重跑」「N 份」之外的裸计数（前面是量词/空格的纯数字，紧跟中文）
+BARE_CN_NUM = re.compile(r'(\d{1,3})\s+(oracle|重跑|首轮)')
+# 箭头对：READABLE 4→8、105→104（含可选的词前缀）
+ARROW_PAIR = re.compile(r'([A-Za-z\u4e00-\u9fa5]{0,12})\s*(\d{1,6})\s*(?:→|->)\s*(\d{1,6})')
 # 额外的强断言形式：
 #   - 「从 4 修正到 8」「涨到约 23」「(a) / (b) 定性」「READABLE=8」
 #   - 这些不是表格数字，但同样决定结论
@@ -485,13 +498,35 @@ STRONG_PATTERNS = [
 ]
 
 
+# 【兜底层】全量数字序列指纹：把文档里**所有**数字按出现顺序拼接成一行，
+# 存 sha256 前 16 位。任何一处数字变化都会改变指纹。
+# 这层的意义：即使上面的模式匹配漏了某种形式，指纹也会变。
+ALL_DIGITS = re.compile(r'\d+')
+
+
+def digit_fingerprint(text):
+    seq = ','.join(ALL_DIGITS.findall(text))
+    import hashlib
+    return hashlib.sha256(seq.encode()).hexdigest()[:16], len(ALL_DIGITS.findall(text))
+
+
 def scan_numbers(text):
     """提取一份文档里的所有结论级数字（有序、去重）"""
     found = collections.Counter()
-    for m in TABLE_NUM.finditer(text):
-        found['table:%s' % m.group(1)] += 1
+    for m in BOLD_NUM.finditer(text):
+        found['bold:%s' % m.group(1).strip()] += 1
     for m in RATIO.finditer(text):
         found['ratio:%s' % m.group(1)] += 1
+    for m in SPACED_RATIO.finditer(text):
+        found['sratio:%s' % m.group(1).strip()] += 1
+    for m in ASSIGN_NUM.finditer(text):
+        found['assign:%s=%s' % (m.group(1), m.group(2))] += 1
+    for m in BARE_CN_NUM.finditer(text):
+        found['bare:%s%s' % (m.group(1), m.group(2))] += 1
+    for m in ARROW_PAIR.finditer(text):
+        pre = m.group(1).strip()
+        if pre:  # 只关心带语义前缀的，避免误抓表格里无意义的箭头
+            found['arrow:%s=%s>%s' % (pre, m.group(2), m.group(3))] += 1
     for m in COUNT_CN.finditer(text):
         found['count:%s%s' % (m.group(1), m.group(2))] += 1
     for i, pat in enumerate(STRONG_PATTERNS):
@@ -507,7 +542,9 @@ def build_baseline():
         p2 = os.path.join(ROOT, rel)
         if not os.path.exists(p2):
             continue
-        base[rel] = scan_numbers(open(p2).read())
+        txt = open(p2).read()
+        fp, n = digit_fingerprint(txt)
+        base[rel] = {'tokens': scan_numbers(txt), 'fingerprint': fp, 'digit_count': n}
     return base
 
 
@@ -524,8 +561,14 @@ def check_baseline(verbose=True):
         p2 = os.path.join(ROOT, rel)
         if not os.path.exists(p2):
             continue
-        now = scan_numbers(open(p2).read())
-        exp = base.get(rel, {})
+        txt = open(p2).read()
+        now = scan_numbers(txt)
+        rec = base.get(rel, {})
+        exp = rec.get('tokens', rec if isinstance(rec, dict) and 'tokens' not in rec else {})
+        # 指纹比对（兜底层）
+        fp, dn = digit_fingerprint(txt)
+        if rec.get('fingerprint') and fp != rec['fingerprint']:
+            drift.append((rel, '[指纹] 全量数字序列', rec.get('digit_count', '?'), dn))
         for tok, cnt in now.items():
             if tok not in exp:
                 drift.append((rel, tok, 0, cnt))
