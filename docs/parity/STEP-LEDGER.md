@@ -36,7 +36,7 @@
 | M0-S6c | 设置页 + M0-S6 全链路验收 | `43d4e01` | Director | 2 | reviewer-m0s6c-independent-20261128（CONDITIONAL-PASS，0 阻塞 6 非阻塞）→ Director 收掉全部 | **PASS**（6 项非阻塞已清） | `docs/parity/steps/M0-S6c-evidence.md` + `out/m0-s6c-*.png` + `feature/settings/**` | 2026-11-28 16:45 |
 | M0-S6a | 书架页 + 还 DEV-018/019 | `41a07cc` | Director | 2 | reviewer-claude-3f70ff2 **PASS**（Director 先自查出 DEV-026 假报测试） | **PASS** | `docs/parity/steps/M0-S6a-evidence.md` + `out/m0-s6a-*.png` + `feature/shelf/**` + `host/HostInitializer.kt` | 2026-11-28 11:15 |
 | M0-S7 | 阅读器（AndroidView ReadView + Compose 菜单 + 3×3 点击区 + 首启引导） | | | | | | | |
-| M0-S7a | 阅读器状态 A（沉浸态正文 + 进度） | `5c2b337` | Director | 2 | pending | pending | `docs/parity/steps/M0-S7a-evidence.md` + `out/m0-s7a-*.png` + `feature/read/**` | 2026-11-28 21:50 |
+| M0-S7a | 阅读器状态 A（沉浸态正文 + 进度） | `5c2b337` | Director | 2 | rev-m0s7a-558e0b3（CONDITIONAL-PASS，变异存活 + DEV-038 归因错）→ Director 收掉 | **PASS**（2 项实质已修） | `docs/parity/steps/M0-S7a-evidence.md` + `out/m0-s7a-*.png` + `feature/read/**` | 2026-11-28 22:20 |
 | M0-S8 | 体检 + 后台巡检 + 43 源回归台账 | | | | | | | |
 | M0-S9 | 最小 MOD SDK + 示例 MOD | | | | | | | |
 | M0-S10 | 模块级审计（1.7）+ 发布产物 | | | | | | | |
