@@ -625,3 +625,15 @@ M0-S8（书源健康检查）如果照第一版写「导入修好的书源然后
   字号能生效说明 `TEXT_METRICS` 通道是对的，风险较低）。
 - **计划**：M0-S7c 或 M0-S10 审计时补验。
 - **批准状态**：已如实登记，未假装验证过。
+
+## DEV-042 — 夜间模式下菜单/抽屉底色与正文色系断裂（已修）
+
+- **发现者**：审核 `reviewer-s7b-r2-2026-11-28-23h54`
+- **现象**：夜间模式（`themeMode=2`）下，正文用 `bgStrNight` 渲染（深灰 `#3C3F43`），
+  而菜单/抽屉读的是 `bgStr`（白天色，如绿主题 `#C2D8AA`）→ 亮绿抽屉盖在深灰正文上，割裂。
+- **根因**：`refreshStyleState()` 里 `bgColor = parseThemeColor(cfg.config.bgStr)`
+  —— 只看白天色，没跟引擎的 `isEInkMode / isNightTheme` 判定。
+- **修法**：新增 `currentBgColor(cfg)`，按引擎同一套顺序取
+  `bgStrEInk` → `bgStrNight` → `bgStr`。
+- **实测**：夜间模式下抽屉与正文现在同为浅绿色系（`out/m0-s7b-night-sheet.png`）。
+- **批准状态**：已修。

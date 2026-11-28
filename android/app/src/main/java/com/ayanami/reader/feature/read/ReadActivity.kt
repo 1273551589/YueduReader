@@ -305,7 +305,7 @@ class ReadActivity : AppCompatActivity(),
             pageAnim = cfg.pageAnim,
             themeIndex = ReadBookConfig.readStyleSelect.coerceIn(0, ReaderStyleModels.themes.lastIndex),
             textColor = cfg.textColor.toLong() and 0xFFFFFFFFL,
-            bgColor = parseThemeColor(cfg.config.bgStr),
+            bgColor = currentBgColor(cfg),
         )
     }
 
@@ -330,6 +330,26 @@ class ReadActivity : AppCompatActivity(),
      * 把引擎的  /  主题串解析成 ARGB Long。
      * 解析失败时退回不透明白色（不是随意的黑 —— 白底黑字至少可读）。
      */
+    /**
+     * 当前实际生效的背景色。
+     *
+     * ## 为什么不能直接读 `config.bgStr`
+     * 引擎在**夜间模式**下用 `bgStrNight` 渲染正文（`ReadBookConfig:910`），
+     * 不使用 `bgStr`。菜单/抽屉若只读 `bgStr`，夜间会出现
+     * 「正文深灰、抽屉亮绿」的色系断裂（审核实测：正文 `#3C3F43` / 抽屉 `#BCD2A6`）。
+     *
+     * 所以跟引擎走同一套判定：EInk → Night → 白天。
+     */
+    private fun currentBgColor(cfg: io.legado.app.help.config.ReadBookConfig): Long {
+        val c = cfg.config
+        val raw = when {
+            io.legado.app.help.config.AppConfig.isEInkMode -> c.bgStrEInk
+            io.legado.app.help.config.AppConfig.isNightTheme -> c.bgStrNight
+            else -> c.bgStr
+        }
+        return parseThemeColor(raw)
+    }
+
     private fun parseThemeColor(str: String?): Long = runCatching {
         val s = str?.trim()?.removePrefix("#") ?: return 0xffffffffL
         when (s.length) {
@@ -450,7 +470,7 @@ class ReadActivity : AppCompatActivity(),
         executeChannels(channels)
         // 根视图（ComposeView）的背景也要跟着换，否则切换主题后会露出旧底色
         if (ConfigChannel.BG in channels) {
-            val bg = parseThemeColor(ReadBookConfig.config.bgStr)
+            val bg = currentBgColor(ReadBookConfig)
             findViewById<android.view.View>(android.R.id.content)
                 ?.setBackgroundColor(bg.toInt())
         }
