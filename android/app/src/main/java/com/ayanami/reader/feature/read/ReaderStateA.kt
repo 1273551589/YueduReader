@@ -1,6 +1,7 @@
 package com.ayanami.reader.feature.read
 
-import io.legado.app.ui.book.read.page.ReaderInfoTemplate
+import io.legado.app.help.config.ReadTipConfig
+import io.legado.app.help.config.ReaderInfoTemplate
 
 /**
  * 状态 A（沉浸态）里**唯一有判断逻辑**的三块，抽成纯函数。
@@ -97,7 +98,10 @@ internal object ReaderProgress {
      * @param pageStarts 每页的章内起始偏移，升序（`TextPage.chapterPosition`）
      */
     fun pageIndexForPos(pageStarts: List<Int>, charPos: Int): Int {
-        if (pageStarts.isEmpty()) return -1
+        // 页号**不能返回 -1**：调用方会拿它去 `pages[index]`，负数直接越界。
+        // 空页表 / 位置落在首页之前，一律归 0（首页）。
+        if (pageStarts.isEmpty()) return 0
+        if (charPos < pageStarts.first()) return 0
         var low = 0
         var high = pageStarts.lastIndex
         var found = -1
@@ -110,7 +114,7 @@ internal object ReaderProgress {
                 high = mid - 1
             }
         }
-        return found
+        return if (found < 0) 0 else found
     }
 
     /**
@@ -176,29 +180,14 @@ internal object ReaderBookmarkRange {
 internal object ReaderInfoSlots {
 
     /** 引擎 `ReadTipConfig` 里的 legacy 槽位值（`tipHeaderLeft` 等字段的取值域）。 */
-    object LegacyTip {
-        const val none = 0
-        const val chapterTitle = 1
-        const val time = 2
-        const val battery = 3
-        const val page = 4
-        const val totalProgress = 5
-        const val pageAndTotal = 6
-        const val bookName = 7
-        const val timeBattery = 8
-        const val timeBatteryPercentage = 9
-        const val batteryPercentage = 10
-        const val totalProgress1 = 11
-    }
-
     /** `assets/defaultData/readConfig.json` 首个配置的六个槽位。 */
     val assetDefaults = listOf(
-        LegacyTip.chapterTitle, // 页眉左
-        LegacyTip.none,         // 页眉中
-        LegacyTip.time,         // 页眉右
-        LegacyTip.bookName,     // 页脚左
-        LegacyTip.none,         // 页脚中
-        LegacyTip.pageAndTotal, // 页脚右
+        ReadTipConfig.chapterTitle, // 页眉左
+        ReadTipConfig.none,         // 页眉中
+        ReadTipConfig.time,         // 页眉右
+        ReadTipConfig.bookName,     // 页脚左
+        ReadTipConfig.none,         // 页脚中
+        ReadTipConfig.pageAndTotal, // 页脚右
     )
 
     val slotNames = listOf(

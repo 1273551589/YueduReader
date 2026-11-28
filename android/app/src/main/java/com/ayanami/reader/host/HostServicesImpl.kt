@@ -122,7 +122,14 @@ internal class HostServicesImpl(
     }.getOrNull()
 
     private companion object {
-        const val READ_ACTIVITY = "io.legado.app.ui.book.read.ReadBookActivity"
+        /**
+         * 本项目自己的阅读器（M0-S7a）。
+         *
+         * 原来指向引擎的 `ReadBookActivity`（M0-S5 的临时桥接）。
+         * 换成自己的之后，**菜单/面板才能用 Compose 重写**（R-RDR-1）。
+         * 引擎的 `ReadBookActivity` 仍在 manifest 里、仍可解析（不能因为换入口让它坏掉）。
+         */
+        const val READ_ACTIVITY = "com.ayanami.reader.feature.read.ReadActivity"
 
         /**
          * 引擎的默认正文字号（`ReadBookConfig.config.textSize` 的出厂值 20）。

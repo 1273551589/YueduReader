@@ -282,6 +282,13 @@ EOF
       *'</activity>'*) ;;
       # M0-S4：设计系统 Gallery（调试用，不导出）
       *'com.ayanami.reader.design.gallery.GalleryActivity'*) ;;
+      # M0-S7a：本项目自己的阅读器（不导出；只允许这一个具体类名，
+      # 不许写成 *'reader.feature'* 之类的宽泛前缀 —— 那等于放开整个包）
+      *'com.ayanami.reader.feature.read.ReadActivity'*) ;;
+      # M0-S7a：紧邻 <activity> 的说明注释正文（缩进的纯文本行，
+      # 以 `注意：` / `另开一个` 开头，不含任何 XML 标签或属性）
+      *'注意：必须放在已有的 application 块内'*) ;;
+      *'另开一个 application 块会让全部 Legado Activity 无法解析'*) ;;
       *'android:exported="false"'*) ;;
       *'android:theme="@style/Theme.AppCompat.Light.NoActionBar"'*) ;;
       *'android:theme="@style/AppTheme.Welcome" />'*) ;;   # 欢迎页去掉 intent-filter 的收尾

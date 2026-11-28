@@ -57,6 +57,18 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- M0-S7a：本项目自己的阅读器（状态 A 沉浸态）。
+             注意：必须放在已有的 application 块内（M0-S4 的教训：
+             另开一个 application 块会让全部 Legado Activity 无法解析，
+             而 assembleDebug 仍会 BUILD SUCCESSFUL）。 -->
+        <activity
+            android:name="com.ayanami.reader.feature.read.ReadActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
+            android:exported="false"
+            android:theme="@style/AppTheme.Light"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- 图标1 -->
         <activity
             android:name=".ui.welcome.Launcher1"
