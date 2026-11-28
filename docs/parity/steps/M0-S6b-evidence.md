@@ -198,15 +198,15 @@ VERDICT: PASS  (逐字一致，偏离仅限白名单 5 个构建/配置文件)
 ```
 $ bash ./gradlew :app:assembleDebug          → BUILD SUCCESSFUL
 $ bash ./gradlew :app:testDebugUnitTest --rerun-tasks
-  tests=2134 failures=0 errors=0
+  tests=2135 failures=0 errors=0
 ```
 
-**2134 = M0-S6a 的 2102 + 本步新增 32**：
+**2135 = M0-S6a 的 2102 + 本步新增 33**：
 - `HistoryTextTest`（14）：分桶边界（今天/本周/周一 00:00/未来时间戳/零值）、
   时长文案（4593ms→4.6 秒、分钟、小时、天）、相对时间、排序
-- `SourceModelsTest`（18）：分组拆分**四种分隔符**（`,` `;` `，` `；`）、
+- `SourceModelsTest`（19）：分组拆分**四种分隔符**（`,` `;` `，` `；`）、
   状态徽章不猜（`NEEDS_CHECK`/未知/null → 「未校验」）、
-  `formatRespondTime` 的 `checked` 语义、多选状态机、`retainVisible`、筛选、搜索
+  `formatRespondTime` 的 `checked` 语义（含 `PASSED 但 checkedAt=0` 的反例）、多选状态机、`retainVisible`、筛选、搜索
 
 **我的代码零警告**（主源集 + 测试源集）。
 

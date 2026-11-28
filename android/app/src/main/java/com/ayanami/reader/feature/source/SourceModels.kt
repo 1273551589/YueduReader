@@ -160,7 +160,9 @@ internal object SourceStatusText {
  * 2. 全选必须**只选当前可见的**（不是全库 44 条）。
  * 3. 选满 0 条时必须退出多选态（否则底部栏一直挂着，看着像卡住）。
  *
- * 用的是 `linkedSetOf`：选中的源按点击顺序进入操作栏计数，可重复执行同一批操作。
+ * 内部容器是 Compose 的 `mutableStateListOf`（见下方 `selected` 的注释）——
+ * **不能用普通 `linkedSetOf`**，那样改集合不会触发重组，多选 UI 永远打不开。
+ * 选中顺序仍按点击顺序（SnapshotStateList 保序），可重复执行同一批操作。
  */
 internal class SourceSelection {
 
