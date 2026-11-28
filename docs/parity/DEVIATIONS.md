@@ -365,3 +365,17 @@ Legado 的 `replaceRegex` 字段不是「纯正则字段」，而是**完整的�
   2. **不许新增任何 `uses-permission`**
   3. `android:exported="true"` 的新增数量 ≤ 2（WelcomeActivity 保留 + HostActivity 新增）
 - **实测**：注入 `READ_CONTACTS` 权限 → `FAIL: 新增了权限`。恢复后 PASS。
+
+## DEV-025 — 黄金副本 `/tmp/ref/legado-master` 会被系统清理
+
+- **事实**：M0-S6a 跑 `verify-verbatim.sh` 时报「黄金副本不存在」——`/tmp` 被 macOS 清理了。
+- **影响**：`scripts/verify-verbatim.sh`（引擎逐字等价的门禁）直接不可用。
+- **恢复方式（带校验）**：
+  1. `shasum -a 256 ~/Downloads/Edge/legado-master.zip` → 必须等于 `SOURCES.md` 记录的
+     `14dcb10f54c276e000a007946841efe5c02e4f9fc5770c09d5a4c751da269ba4`
+  2. **用 `ditto -x -k` 而不是 `unzip`** —— zip 里有 GBK 中文文件名，`unzip` 会报
+     "write error (disk full?)"（误导性报错，实际是编码问题）
+  3. 解压后跑 `verify-verbatim.sh`，`differing` 必须仍是 5
+- **建议（未做）**：把黄金副本挪到 `~/Desktop/AI/阅读软件/.ref/legado-master`（加进 .gitignore），
+  或让脚本在缺失时自动从 zip 重建并校验 SHA-256。这样不会再被 `/tmp` 清理打断。
+- **批准状态**：当前靠手工恢复，可接受但有中断风险。

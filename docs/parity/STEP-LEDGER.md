@@ -31,7 +31,8 @@
 | M0-S3c | 43 源全量回归 + 修 DEV-005 + 闭合 sfacg 定性 | `ed90f24` | developer | 12 | b(FAIL) → c(FAIL) → d(FAIL) → e(FAIL) → f(FAIL) → g(FAIL) → r9(FAIL) → r10(FAIL) → r11(FAIL) → r12(FAIL) → **r13 PASS** | **PASS**（13 轮，全部阻塞已闭合） | `docs/parity/steps/M0-S3c-evidence.md` + `source-distribution-m0.md` + `oracle-diff-m0c.md` + `source-ledger-ledger43.md` + `dev-sfacg.md` + `data/{m0s3c-source-facts,number-baseline}.json` + `scripts/parity/{c6-bucket,regen-docs}.py` + `out/m0-s3c-dev005-PROVEN.png` | 2026-11-27 21:45 |
 | M0-S4 | `:core:design` 设计系统 + 组件库 + Design Gallery | `f403967` | Director | 2 | R-M0S4-2026-11-27（FAIL：manifest 双 application 致 App 空壳）→ **R-M0S4-2026-11-27-b PASS** | **PASS**（2 轮） | `docs/parity/steps/M0-S4-evidence.md` + `m0s4-tokens.md` + `out/m0-s4-gallery-{light,dark,scroll1,scroll2}.png` + `out/m0-s4-legado-main.png` + `android/core/design/**` | 2026-11-27 24:10 |
 | M0-S5 | 宿主 + 模块注册表 + 悬浮底栏 + 路由注册测试 | `559eaa4` | Director | 2 | rv-m0s5-2026-11-28-a（FAIL：宽屏 rail 遮挡 / 回顶空操作）→ **rv-m0s5-2026-11-28-b PASS** | **PASS**（2 轮） | `docs/parity/steps/M0-S5-evidence.md` + `out/m0-s5-*.png` + `android/core/mod-sdk/**` + `host/` + `modules/` + `RouteRegistrationTest.kt` | 2026-11-28 03:30 |
-| M0-S6 | 书架 / 历史 / 书源管理 / 设置 | | | | | | | |
+| M0-S6 | 书架 / 历史 / 书源管理 / 设置 | | | | **拆成 S6a/S6b/S6c**（四页一次做不完） | | | |
+| M0-S6a | 书架页 + 还 DEV-018/019 | `41a07cc` | Director | 1 | pending | pending | `docs/parity/steps/M0-S6a-evidence.md` + `out/m0-s6a-*.png` + `feature/shelf/**` + `host/HostInitializer.kt` | 2026-11-28 09:30 |
 | M0-S7 | 阅读器（AndroidView ReadView + Compose 菜单 + 3×3 点击区 + 首启引导） | | | | | | | |
 | M0-S8 | 体检 + 后台巡检 + 43 源回归台账 | | | | | | | |
 | M0-S9 | 最小 MOD SDK + 示例 MOD | | | | | | | |

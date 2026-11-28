@@ -1,13 +1,13 @@
 package com.ayanami.reader.host
 
 import android.os.Bundle
-import com.ayanami.reader.modules.ModuleCatalog
-import com.ayanami.reader.modsdk.FeatureModuleRegistry
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.SideEffect
-import io.legado.app.help.config.AppConfig
+import androidx.lifecycle.lifecycleScope
+import com.ayanami.reader.modules.ModuleCatalog
+import com.ayanami.reader.modsdk.FeatureModuleRegistry
 import io.legado.app.help.config.LocalConfig
 
 /**
@@ -34,17 +34,21 @@ import io.legado.app.help.config.LocalConfig
  * 也就是说：**如果用户只停在 HostActivity 而从不进 MainActivity，
  * 隐私协议弹窗和书源自动更新就永远不会发生。** 这是换入口最大的坑。
  *
- * 本类的处理：
- * - [ensureLegadoInit] 里显式补跑「隐私协议」这一段（它是最关键的：既是合规要求，
+ * 本类的处理（M0-S6a 起完整了）：
+ * - [ensureLegadoInit] 补跑「隐私协议」这一段（它是最关键的：既是合规要求，
  *   也是后续所有初始化的前置 —— 没同意就 `return@launch` 了）。
- * - 其余（`upVersion` / `setLocalPassword` / `backupSync` / 自动更新）**不在这里重复**，
- *   而是让它们留在 MainActivity：M0-S5 的 shelf 与 settings 两个 tab 都桥接到
- *   `MainActivity`，用户点进去就会触发。M0-S6 把这些页换成自己的 Compose 实现时，
- *   必须把这段迁移过来 —— 已在 `DEVIATIONS.md` DEV-018 登记为**技术债**。
+ * - [HostInitializer] 补跑其余四项：`upVersion`（记账 + 对话框）、
+ *   `setLocalPassword`、`notifyAppCrash`、`backupSync`。
+ *   每个方法「搬 / 不搬」的判断依据写在 `HostInitializer` 的类注释处置表里。
  *
- * 这个取舍是**有意的、写下来的**，不是漏掉。
+ * ## 为什么从 `ComponentActivity` 改成 `AppCompatActivity`（M0-S6a）
+ * `HostInitializer` 要用 `supportFragmentManager`（`TextDialog` / `CrashLogsDialog`
+ * 都是 `DialogFragment`）与引擎的 `showDialogFragment` 扩展（接收者是 `AppCompatActivity`）。
+ * 而 manifest 里本 Activity 的主题本来就是 `@style/AppTheme.Light`
+ * → `Theme.AppCompat.DayNight.NoActionBar`，`AppCompatActivity` 才是与其匹配的基类
+ * （用 `ComponentActivity` 配 AppCompat 主题属于「能跑但主题能力没接上」）。
  */
-class HostActivity : ComponentActivity() {
+class HostActivity : AppCompatActivity() {
 
     private lateinit var services: HostServicesImpl
 
@@ -53,7 +57,13 @@ class HostActivity : ComponentActivity() {
 
         services = HostServicesImpl(this)
         ensureModulesRegistered()
-        ensureLegadoInit()
+        // 隐私协议是前置门：没同意就什么都不做（与 MainActivity.onPostCreate 的 return@launch 等价）
+        val privacyAccepted = ensureLegadoInit()
+        // DEV-018：其余初始化。放在隐私门之后 —— 不能在没有授权的情况下
+        // 就去列 WebDAV 目录（那会把账号信息发到网上）。
+        if (privacyAccepted) {
+            HostInitializer(this).start(lifecycleScope)
+        }
 
         setContent {
             val dark = isSystemInDarkTheme()
@@ -95,10 +105,13 @@ class HostActivity : ComponentActivity() {
      * 补跑 Legado 的隐私协议这一段。
      *
      * 只做这一件，理由见类注释：它是后续初始化的**前置门**。
-     * 已经同意过（`LocalConfig.privacyPolicyOk == true`）时直接返回，零开销。
+     * 已经同意过（`LocalConfig.privacyPolicyOk == true`）时直接返回 `true`，零开销。
+     *
+     * @return 当前是否已同意。`false` = 用户点了「拒绝」（本 Activity 已 `finish()`）
+     *   或对话框刚弹出还没答复 —— 两种情况都不该继续跑后续初始化。
      */
-    private fun ensureLegadoInit() {
-        if (LocalConfig.privacyPolicyOk) return
+    private fun ensureLegadoInit(): Boolean {
+        if (LocalConfig.privacyPolicyOk) return true
         // 复用引擎的资源（privacyPolicy.md + strings），不改引擎一个字。
         // MainActivity.privacyPolicy() 是私有 suspend + 走 BaseActivity 的 alert DSL，
         // 这里用等价的 AlertDialog 实现：同一份文案、同样的两个按钮、同样的语义
@@ -112,11 +125,15 @@ class HostActivity : ComponentActivity() {
             .setCancelable(false)
             .setPositiveButton(io.legado.app.R.string.agree) { _, _ ->
                 LocalConfig.privacyPolicyOk = true
+                // 同意后立刻补跑 DEV-018 的那几项 —— 不能等到下次启动，
+                // 否则「首启同意 → 同一次会话里就一直没跑过」。
+                HostInitializer(this).start(lifecycleScope)
             }
             .setNegativeButton(io.legado.app.R.string.refuse) { _, _ ->
                 finish()
             }
             .show()
+        return false
     }
 
     override fun onResume() {

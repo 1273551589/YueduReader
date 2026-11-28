@@ -10,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -21,10 +22,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.ayanami.reader.design.components.FloatingNavBar
+import com.ayanami.reader.design.components.LocalNavBarAutoHide
 import com.ayanami.reader.design.components.NavForm
 import com.ayanami.reader.design.components.NavItem
 import com.ayanami.reader.design.components.NavRail
 import com.ayanami.reader.design.components.currentNavForm
+import com.ayanami.reader.design.components.rememberNavBarAutoHideState
 import com.ayanami.reader.design.theme.AppTheme
 import com.ayanami.reader.modsdk.FeatureModuleRegistry
 import com.ayanami.reader.modsdk.HostContentController
@@ -81,6 +84,13 @@ fun HostScaffold(
 
     val form = currentNavForm()
 
+    // DEV-019：底栏自动隐藏的状态机。**放在这里**（宿主层）而不是各页各建一个 ——
+    // 「底栏收不收」是全 App 统一的观感，不能让每个模块自己定义阈值。
+    // 160dp 来自 Part 3 §3.3（scrolling down past 160）。
+    val navAutoHide = rememberNavBarAutoHideState(NavBarHideThreshold)
+    // 切 tab 必须把底栏放回来：新页面一进来就看不到底栏是很糟的第一印象。
+    LaunchedEffect(selectedRoute) { navAutoHide.expand() }
+
     AppTheme {
         // 底栏形态：内容留出底部空间（胶囊是悬浮的）。
         // Rail 形态：内容留出**左侧**空间 —— 否则 80dp 宽的 rail 会把标题和按钮整个盖住
@@ -96,7 +106,12 @@ fun HostScaffold(
                 PlainContentController(scrollToTopSignal)
             }
 
-            CompositionLocalProvider(LocalHostContentController provides controller) {
+            CompositionLocalProvider(
+                LocalHostContentController provides controller,
+                // DEV-019：内容区「往下滚 → 底栏收起」的上报通道。
+                // 只有 Bottom 形态需要（Rail 在左侧，不挡内容，也没有「收起」的说法）。
+                LocalNavBarAutoHide provides navAutoHide,
+            ) {
                 Box(
                     Modifier
                         .fillMaxSize()
@@ -117,6 +132,8 @@ fun HostScaffold(
                 NavForm.Bottom -> FloatingNavBar(
                     items = navItems,
                     selectedIndex = selectedIndex,
+                    // DEV-019：内容往下滚超过阈值 → false → 底栏 200ms 滑出
+                    visible = navAutoHide.visible,
                     onSelect = { index ->
                         val target = tabs.getOrNull(index) ?: return@FloatingNavBar
                         selectedRoute = target.landingRoute
@@ -212,3 +229,11 @@ private fun MissingRoutePlaceholder(routeKey: String) {
  * 内容区靠它算左侧留白。将来若把 rail 宽度做成可配置，这里是唯一需要改的地方。
  */
 private val NavRailWidth = 80.dp
+
+/**
+ * 底栏自动隐藏的滚动阈值。
+ *
+ * Part 3 §3.3：「Scrolling down past **160** slides the bar out」。
+ * 单位 dp（不是 px）—— 在密度不同的设备上「160 个物理像素」的含义会完全不同。
+ */
+private val NavBarHideThreshold = 160.dp
