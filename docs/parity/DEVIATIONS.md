@@ -469,3 +469,61 @@ Legado 的 `replaceRegex` 字段不是「纯正则字段」，而是**完整的�
   会让用户以为点进去只有缓存相关。
 - **批准状态**：可接受。若业主希望设置页也能改阅读字号，需要自己在设置页加一个入口
   （引擎的 `MoreConfigDialog` 是 Dialog 不是 Activity），留到后续步骤。
+
+
+## DEV-034 — M0-S7a 规格事实 ④（`AttributeSet`）是编造的（SPEC-DEFECT，阻塞）
+
+- **事实**：`docs/parity/steps/M0-S7a.md` 上一版写
+  「已核实 `AttributeSet(context, null)` 语法可行」。
+  **那是编造的**。`javap -classpath android.jar android.util.AttributeSet` 的结果是
+  `public interface android.util.AttributeSet` —— **interface，没有构造器**。
+- **性质**：与 **1.8-B ④「没有对应证据却声称完成」是同一类错误**，
+  而且是 Director 自己犯的。由实施者当场 `javap` 抓出。
+- **修法**：改为
+  ```kotlin
+  val parser = Xml.newPullParser()
+  parser.setInput(StringReader("<${ReadView::class.java.name}/>"))
+  parser.next()   // 必须推进到 START_TAG
+  val attrs = Xml.asAttributeSet(parser)
+  ```
+- **另附**：不能 `LayoutInflater.inflate(R.layout.activity_book_read)` 取 attrs ——
+  那会连 `ReadMenu` / `SearchMenu` 一起 inflate，它们 `init` 里有 `activity as CallBack`，
+  直接 `ClassCastException`。
+- **教训**：**「已核实」三个字必须有可复现的命令输出支撑**。
+  这次是照记忆写的，没跑 `javap`。
+- **批准状态**：已修。下一个实施者按修正后的规格执行。
+
+## DEV-035 — M0-S7a 规格事实 ②（13 个成员）严重低估（SPEC-DEFECT）
+
+- **事实**：上一版写「`ReadView.CallBack` 只有 13 个成员，所以宿主实现它完全可行」。
+  **不完整**。实际宿主 Activity 必须实现**四个**接口、共 **42** 个成员：
+  `ReadView.CallBack`(13) + `ReadBook.CallBack`(12) + `ContentTextView.CallBack`(**17**) +
+  `LayoutProgressListener`(3，有默认实现)。
+- **最危险的是 `ContentTextView.kt:111`** 的 `activity as CallBack`（上一版完全没提）。
+  它在 `PageView.init` → `ViewBookPageBinding.inflate` 时就会触发，
+  **只实现 `ReadView.CallBack` 会在 `ReadView` 构造时就炸**。
+- **循环依赖及解法**：`ContentTextView.CallBack` 要求宿主提供
+  `pageFactory` / `pageDelegate` / `headerHeight` / `imgBgPaddingStart`，
+  这四个依赖 `ReadView` 实例本身。引擎的解法是 `get()` 惰性委托
+  （`ReadBookActivity.kt:299-312`）。
+- **影响**：工作量比原估大约 3 倍 → 已把 S7a 再拆成 S7a-1 / S7a-2。
+- **批准状态**：已修。
+
+## DEV-036 — 规格说页眉「时间/电量」，资产实际是「章节名/时间」
+
+- **事实**：Part 3 §3.4 ⑧ 写「页眉左=时间、页眉右=电量；页脚左=章节名、页脚右=页码/总页」。
+  `assets/defaultData/readConfig.json` 第一项（微信读书主题）实际值：
+  ```
+  tipHeaderLeft = 1   (章节名)
+  tipHeaderRight = 2  (时间)
+  tipFooterLeft = 7   (书名)
+  tipFooterRight = 6  (页码/总页 + 进度)
+  ```
+- **更重要**：`hideStatusBar` **默认 false** → `PageView.upTipStyle` 里
+  `llHeader.isGone = !hideStatusBar` → **页内页眉整个隐藏**，时间/电量交给系统状态栏。
+  所以默认配置下页内**只有页脚两槽**。
+- **R-RDR-3 说「以资产为准」**，故以资产为准，规格描述作废。
+- **验收影响**：C3 的「dump 找四类文本」要拆成两个状态
+  （默认：页脚两槽；`hideStatusBar=true`：四槽），两个都截图。
+  另实测 `uiautomator dump` **不含系统状态栏节点**，所以默认状态下时间/电量只能靠截图。
+- **批准状态**：已修规格 C3。
