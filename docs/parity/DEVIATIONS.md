@@ -689,3 +689,42 @@ M0-S8（书源健康检查）如果照第一版写「导入修好的书源然后
 - **修法**：改用 `Math.round()`。风险很低（滑杆只会更准），但**会改变已有落点**。
 - **批准状态**：未修（本步 PASS，且改动会影响所有已有证据的坐标）。
   登记待后续：若做自动化排版测试，先修这个再写断言。
+
+## DEV-046 — 书源校验必须用 `Debug.tryStartCheckSession()` 注册会话（已修）
+
+- **错误写法**：`val sessionId = System.currentTimeMillis(); CheckSource.start(...)`
+- **现象**：服务 `onCreate → onStartCommand → 立刻 onDestroy`，
+  44 条源**一条都没检查**，DB 里 44 行仍是 `NEEDS_CHECK`。
+- **根因**：`CheckSourceService.kt:164`
+  `if (!Debug.markCheckServiceStarted(sessionId)) { stopSelf(startId); return }`，
+  而 `Debug.markCheckServiceStarted`（`Debug.kt:182`）要求
+  `activeCheckSessionId == sessionId`。该字段**只能**由
+  `Debug.tryStartCheckSession()`（`Debug.kt:168-176`）写入。
+- **修法**：`val sessionId = Debug.tryStartCheckSession() ?: return`。
+- **教训**：引擎的「会话」类 API 通常有「注册 → 使用 → 结束」三态，
+  不能自己造 ID。看到 `sessionId` 参数就该先找它的生成函数。
+
+## DEV-047 — 「搜索失效」不能归「站点不可达」（已修）
+
+- **错误**：五桶映射只认 `rule`/`解析`/`为空`/`选择器`，
+  而引擎真实 detail 是「搜索失效」「发现失效」「搜索目录失效」
+  → 全被归到 `SITE_DEAD`。
+- **为什么严重**：这是**规则要修** vs **站要换**的区别。
+  把 20 条规则问题报成「站点全挂」，用户会误以为要换书源。
+  这正是 M0-S3c 记录过的「5 类假阳性」同型错误。
+- **修法**：加三个中文关键词 → `RULE_PARSE_FAILURE`。
+- **附带**：判定顺序也是坑 —— 「DNS 解析失败」含「解析」，
+  必须先判站点侧再判规则侧。单测 `networkFailureIsSiteDead` 抓出。
+
+## DEV-048 — M0-S8 后台巡检（R-CHK-3）未做
+
+- **已完成**：用户主动点「校验」（选中 N 条 → 前台服务 → 结果落库 → 五桶台账）
+- **未完成**（R-CHK-3 的三条）：
+  1. **阅读中暂停**：没接 `ReadBook` / `ReadActivity` 前台状态
+  2. **拉取章节时暂停**：同上
+  3. **TTL 6h 自动触发**（书城下拉 / 导入书源 / App 打开）：没做
+  4. **低并发静默采样**：引擎的 `CheckSourceService` 是带通知的前台服务，
+     后台静默需要另找入口（或有开关，未确认）
+- **原因**：本步预算花在「让主动校验真的跑起来」（两次根因：DEV-046/047）
+- **批准状态**：M0-S8 降级为「主动校验 + 台账」，
+  **后台巡检挂 M0-S10 或后续**。若业主认为必须做，需单独一步。

@@ -36,6 +36,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -70,6 +71,8 @@ internal fun SourceScreen(
     modifier: Modifier = Modifier,
 ) {
     val repository = remember { SourceRepository() }
+    // 校验要起前台服务，需要 Context
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     var all by remember { mutableStateOf<List<SourceItem>?>(null) }
@@ -183,6 +186,18 @@ internal fun SourceScreen(
                         val targets = items.filter { it.bookSourceUrl in selectedUrls }
                         message = if (repository.setEnabled(targets, false)) "已禁用 ${targets.size} 条" else "操作失败"
                         selection.clear(); reload()
+                    }
+                },
+                onCheck = {
+                    scope.launch {
+                        val targets = items.filter { it.bookSourceUrl in selectedUrls }
+                        val id = repository.startCheck(context, targets)
+                        message = if (id != null) {
+                            "已开始校验 ${targets.size} 条（通知栏可看进度）"
+                        } else {
+                            "校验启动失败"
+                        }
+                        selection.clear()
                     }
                 },
                 onExport = {
@@ -443,6 +458,7 @@ private fun SourceBatchBar(
     selectedCount: Int,
     onEnable: () -> Unit,
     onDisable: () -> Unit,
+    onCheck: () -> Unit,
     onExport: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
@@ -463,6 +479,7 @@ private fun SourceBatchBar(
             Spacer(Modifier.size(4.dp))
             OutlinedCapsuleButton(text = "启用", onClick = onEnable)
             OutlinedCapsuleButton(text = "禁用", onClick = onDisable)
+            OutlinedCapsuleButton(text = "校验", onClick = onCheck)
             OutlinedCapsuleButton(text = "导出", onClick = onExport)
             OutlinedCapsuleButton(text = "删除", onClick = onDelete)
         }

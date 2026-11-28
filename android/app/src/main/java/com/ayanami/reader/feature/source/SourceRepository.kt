@@ -79,6 +79,61 @@ internal class SourceRepository {
     }
 
     /**
+     * 触发引擎的校验（R-CHK-1）。
+     *
+     * ## 为什么直接调引擎
+     * `CheckSource.start` 已经做齐四阶段（搜索 → 详情 → 目录 → 正文采样），
+     * 并把结果写进 `book_source_check_states`（含 `detail` 的具体字段）。
+     * 自己重写一套必然走样 —— 规格也明确要求「Extend Legado's CheckSource」。
+     *
+     * ## 它是异步的
+     * 该函数只负责「把任务排进队列并起前台服务」，**立刻返回**。
+     * 结果要靠 Flow 监听 `book_source_check_states`（`SourceScreen` 已订阅
+     * `book_source`，但状态表是另一张表 —— 见 [checkStates]）。
+     *
+     * @return 会话 id，用于 `CheckSource.stop(context, sessionId)`
+     */
+    suspend fun startCheck(context: android.content.Context, items: List<SourceItem>): Long? =
+        withContext(Dispatchers.IO) {
+            if (items.isEmpty()) return@withContext null
+            runCatching {
+                // ★ 必须先用 `Debug.tryStartCheckSession()` 注册会话，不能用时间戳自己造 ID。
+                //
+                // 引擎的 `Debug.markCheckServiceStarted(sessionId)`（Debug.kt:182）
+                // 和 `prepareCheckSession`（:200）都要求
+                // `activeCheckSessionId == sessionId`，而这个 ID **只能**由
+                // `tryStartCheckSession()` 生成并写入（Debug.kt:168-176）。
+                //
+                // 用 `System.currentTimeMillis()` 当 ID 的后果（实测）：
+                // 服务 onCreate → onStartCommand → **立刻 onDestroy**，
+                // 日志里只有这三行，44 条源一条都没检查 ——
+                // 因为 `markCheckServiceStarted` 返回 false 直接 `stopSelf`。
+                val sessionId = io.legado.app.model.Debug.tryStartCheckSession()
+                    ?: return@withContext null  // 已有校验在跑
+                val parts = items.toParts()
+                android.util.Log.d(
+                    "SourceCheck",
+                    "startCheck: items=${items.size} parts=${parts.size} session=$sessionId",
+                )
+                io.legado.app.model.CheckSource.start(context, parts, sessionId)
+                sessionId
+            }.getOrNull()
+        }
+
+    /**
+     * 读所有源的校验状态（`book_source_check_states`）。
+     *
+     * 与 `flowAll()` 是**两张表**：`book_sources` 存源定义，
+     * `book_source_check_states` 存校验结果。M0-S6b 的徽章读的是后者。
+     */
+    suspend fun checkStates(): Map<String, Pair<String, String>> = withContext(Dispatchers.IO) {
+        runCatching {
+            appDb.bookSourceDao.allCheckStates()
+                .associate { it.bookSourceUrl to (it.status to it.detail) }
+        }.getOrDefault(emptyMap())
+    }
+
+    /**
      * 置顶：把选中的源挪到列表最前。
      *
      * 与引擎 `BookSourceViewModel.topSource` 逐行等价（`minOrder - 1 - index`），
