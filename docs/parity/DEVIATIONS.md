@@ -427,3 +427,30 @@ Legado 的 `replaceRegex` 字段不是「纯正则字段」，而是**完整的�
 - **修法**：`mutableStateListOf` + UI 直接读 `selection.urls`（不包 remember）。
 - **实测**：长按出现「已选 1 条」；点「启用」后 `po18gw enabled: 0→1`、总数 43→44。
 - **批准状态**：已修，见证据 C4。
+
+## DEV-030 — 设置页把「内容 / 缓存 / 阅读」合并成一行
+
+- **事实**：Part 3 §3.4 ⑩ 的线框里「Content display / cache / Reading」是三行，
+  但引擎的 `OtherConfigFragment` 已 `grep` 确认把缓存（`bitmap_cache_size` / `clear_cache` /
+  `clear_webview_data`）、下载（`pre_download` / `select_book_folder`）、
+  数据库（`shrink_database`）、MCP（`mcp_port`）全塞在**同一页**。
+- **处置**：合并成一行「内容与缓存」。
+- **为什么画三行更糟**：用户点三次都到同一个地方，会认为是 bug。
+- **批准状态**：可接受，视觉与功能都不损失。
+
+## DEV-031 — 设置页不做「账号与登录」
+
+- **事实**：引擎 `ui/login/` 下**只有 `SourceLoginActivity`**（书源登录）和 `SourceLoginDialog`，
+  **没有通用账号登录页**。
+- **处置**：不做这一行。改为「阅读记录同步」（`ReadRecordActivity`）。
+- **为什么**：造一个假的登录入口，比不放更糟 —— 用户点进去发现没用过。
+- **批准状态**：可接受。若将来 MOD SDK 引入账号体系再补。
+
+## DEV-032 — 设置页的二级页用本地状态，不引入导航库
+
+- **事实**：`SettingsScreen` 用一个 `rememberSaveable { mutableStateOf<String?>(null) }`
+  管理两个二级页（历史 / 书源），`BackHandler` 退出。
+- **为什么**：一级页面只有五格，「我的」下面最多挂两个自己的二级页，
+  引入 Navigation-Compose 会增加依赖与样板，收益为零。
+- **代价**：深链（`alma://` 那样的 URL 跳转）不支持；旋转屏幕时靠 `rememberSaveable` 恢复。
+- **批准状态**：可接受。M0-S9 做 MOD SDK 时若模块需要路由，再统一引入导航。

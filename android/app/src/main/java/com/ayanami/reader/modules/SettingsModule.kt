@@ -18,9 +18,9 @@ internal class SettingsModule : FeatureModule {
     override val navTab: NavTab = NavTab(icon = ModuleIcons.Person, order = 50)
 
     override val routes: List<ModuleRoute> = listOf(
-        // M0-S6b：先落地书源管理（设置页本身留给 M0-S6c）
+        // M0-S6c：真正的设置页（书源管理降为其中一行）
         ModuleRoute(route = "settings/home") { services ->
-            com.ayanami.reader.feature.source.SourceScreen(services = services)
+            com.ayanami.reader.feature.settings.SettingsScreen(services = services)
         },
     )
 }
