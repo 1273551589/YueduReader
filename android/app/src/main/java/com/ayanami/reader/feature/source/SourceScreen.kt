@@ -90,7 +90,10 @@ internal fun SourceScreen(
 
     val filters = remember(items) { SourceFilters.build(items) }
     val visible = remember(items, keyword, filter) { SourceFilters.query(items, keyword, filter) }
-    val selectedUrls = remember(selection) { selection.urls }
+    // **不要包 `remember`**：selection 内部是 SnapshotStateList，
+    // 直接读 `urls` 会在每次重组时建立订阅；包了 remember 反而把 key 固化成对象引用，
+    // 永远拿不到新值（M0-S6b 审核抓到的原 bug）。
+    val selectedUrls = selection.urls
 
     // 多选态：有任何选中 → 顶部换成批量操作栏
     val multi = selectedUrls.isNotEmpty()

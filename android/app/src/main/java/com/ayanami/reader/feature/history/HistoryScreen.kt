@@ -273,7 +273,7 @@ internal fun HistoryScreen(
             text = {
                 Text(
                     "只删除阅读历史（${all.size} 条），" +
-                        "**不会**动书架上的书、阅读进度和书源。",
+                        "不会动书架上的书、阅读进度和书源。",
                 )
             },
             confirmButton = {

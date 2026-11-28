@@ -98,7 +98,38 @@ M0-S3c 的 `READABLE` / `rule-parse failure` / `site dead` 是**离线文档结�
 不在数据库里，且与设备这 44 条的 key 集合不完全对齐。
 硬编码进 App 就是编造运行时状态 —— 所以徽章只反映设备真实 `checkStatus`。
 
-## C4 — 书源多选操作 → **PASS**
+## C4 — 书源多选操作 → **PASS（审核发现真 bug 后修复）**
+
+### ⚠️ 审核抓到：多选根本进不去（阻塞缺陷）
+
+**现象**：长按书源行毫无反应；长按后再单击同一行仍然跳转调试页（说明 `multi` 从未变 true）。
+
+**根因（两处叠加）**：
+1. `SourceSelection` 内部是 **`linkedSetOf`**，不是 Compose 的 snapshot state
+   → 改内部集合**不触发重组**
+2. UI 里 `val selectedUrls = remember(selection) { selection.urls }`
+   → key 是同一个对象引用，**永不失效**
+
+**修法**：
+1. `private val selected = mutableStateListOf<String>()`（SnapshotStateList）
+2. UI 直接 `val selectedUrls = selection.urls`，**不包 `remember`**
+
+**修复后装机实测**（`out/m0-s6b-multiselect.png`）：
+```
+text="退出"     text="已选 1 条"     text="全选"
+选中行高亮（primaryContainer）+ 勾选框
+底部浮出：1 项  启用  禁用  导出  删除
+```
+
+**批量操作真写库**（精确点 (335,1965) 的「启用」按钮后查 DB）：
+```
+po18gw enabled: 0 → 1
+enabled=1 总数: 43 → 44（恢复到基线）
+```
+
+---
+
+## C4 原始验收
 
 长按行进入多选 → 顶部换成「已选 N 条 / 全选 / 退出」，底部浮出批量操作栏
 （启用 / 禁用 / 导出 / 删除）。
@@ -179,7 +210,18 @@ $ bash ./gradlew :app:testDebugUnitTest --rerun-tasks
 
 **我的代码零警告**（主源集 + 测试源集）。
 
-### 两个测试初版写错了（说明测试是有效的）
+### 多选 bug 的教训
+
+**这是 Compose 的经典陷阱**：把可变容器交给 Compose 却不换成 snapshot 版本，
+再加上一个 `remember(对象引用)` 的 key，表面看代码「对」，实际状态永远不通。
+
+审核用了一个很聪明的判定法：**长按后再单击同一行，如果仍跳转就说明没进多选**。
+比我自己的「看截图有没有变」更可靠。
+
+**为什么我第一版没发现**：我只验证了「页面能渲染」，没有真的长按试一下。
+教训与 M0-S4 的 manifest 空壳同源 —— **构建成功 / 页面能开 ≠ 功能可用**。
+
+## 两个测试初版写错了（说明测试是有效的）
 
 1. `toggleAllSelectsWhenPartial` —— 我以为「部分选中时点全选 = 清空」，
    实际语义是「补齐剩余；已全选才清空」。**测试红了才发现**。
@@ -205,6 +247,9 @@ $ bash ./gradlew :app:testDebugUnitTest --rerun-tasks
 | 9 | `SourceIcons` 不存在 | 改用文本占位（退出/导入/＋/⋮） |
 | 10 | `HorizontalDivider` 拿来画竖线（参数也错） | 改用 `Spacer` |
 | 11 | **`formatRespondTime` 会把未校验的源显示成「3 分」** | 加 `checked` 参数 |
+| 12 | **多选无法进入**（`linkedSetOf` + `remember(selection)` 双重失效） | `mutableStateListOf` + 去掉 `remember` |
+| 13 | 清空历史对话框把 `**不会**` 原样吐出 | 去掉 markdown 星号 |
+| 14 | `detail()` 的 PASSED 分支硬编码 `checked = true` | 改接 `item.checkedAt > 0L` + 补单测 |
 
 ## 未达成的项
 

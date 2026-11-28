@@ -120,7 +120,9 @@ internal object SourceStatusText {
      * 「这条源测过、很慢」，实际是**从没测过** —— 那是另一种编造。
      */
     fun detail(item: SourceItem): String? = when (badge(item)) {
-        SourceStatus.PASSED -> formatRespondTime(item.respondTimeMs, checked = true)
+        // 即使状态是 PASSED，也要 `checkedAt > 0` 才显示响应时间 ——
+        // 否则「状态被写成 PASSED 但从未真正测过」时仍会编造一个耗时。
+        SourceStatus.PASSED -> formatRespondTime(item.respondTimeMs, checked = item.checkedAt > 0L)
         SourceStatus.FAILED, SourceStatus.UNCHECKABLE ->
             item.checkDetail.takeIf { it.isNotBlank() }
         SourceStatus.UNCHECKED -> null
@@ -162,7 +164,25 @@ internal object SourceStatusText {
  */
 internal class SourceSelection {
 
-    private val selected = linkedSetOf<String>()
+    /**
+     * **必须是 Compose 的 `SnapshotStateList`**，不能是普通的 `linkedSetOf`。
+     *
+     * ## M0-S6b 审核抓到的真 bug
+     * 第一版用的是 `linkedSetOf<String>()`，配合 UI 里的
+     * `val selectedUrls = remember(selection) { selection.urls }`，
+     * 结果**多选根本进不去**：
+     * 1. `toggle()` 改的是普通集合 → 不触发重组
+     * 2. `remember(selection)` 的 key 是同一个对象引用 → 永不失效
+     * 两个问题叠加，`multi` 永远是 `false`，长按毫无反应。
+     *
+     * 换成 `SnapshotStateList` 后，对它的读写都在 Compose 快照系统里，
+     * `size` / `isSelected` / `urls` 的读取会自动建立订阅。
+     *
+     * ## 为什么仍然叫 `SourceSelection` 而不是直接用 `mutableStateListOf`
+     * `retainVisible` / `toggleAll` / `isActive` 这些语义在 UI 里写一遍必然出错，
+     * 收在一个类里才好测（18 个单测覆盖）。内部容器换成 snapshot 版即可。
+     */
+    private val selected = androidx.compose.runtime.mutableStateListOf<String>()
 
     val urls: List<String> get() = selected.toList()
 
@@ -170,7 +190,7 @@ internal class SourceSelection {
 
     val isActive: Boolean get() = selected.isNotEmpty()
 
-    fun isSelected(url: String): Boolean = url in selected
+    fun isSelected(url: String): Boolean = selected.contains(url)
 
     /** 长按 / 点击进入或退出多选。返回是否进入了多选态。 */
     fun toggle(url: String): Boolean {
@@ -185,16 +205,18 @@ internal class SourceSelection {
 
     /** 全选 / 全不选**当前可见**的项。 */
     fun toggleAll(visibleUrls: List<String>) {
-        if (visibleUrls.isNotEmpty() && visibleUrls.all { it in selected }) {
-            selected.removeAll(visibleUrls.toSet())
+        if (visibleUrls.isNotEmpty() && visibleUrls.all { selected.contains(it) }) {
+            val drop = visibleUrls.toSet()
+            selected.removeAll { it in drop }
         } else {
-            selected.addAll(visibleUrls)
+            visibleUrls.forEach { if (!selected.contains(it)) selected.add(it) }
         }
     }
 
     /** 筛选 / 搜索变化后，把已不可见的选中项丢掉 —— 防止「删掉看不见的源」。 */
     fun retainVisible(visibleUrls: Collection<String>) {
-        selected.retainAll(visibleUrls.toSet())
+        val keep = visibleUrls.toSet()
+        selected.removeAll { it !in keep }
     }
 
     fun clear() {

@@ -1,10 +1,11 @@
 {
  "docs/parity/DEVIATIONS.md": {
-  "digit_count": 577,
-  "fingerprint": "655cb05c660f52a0",
+  "digit_count": 594,
+  "fingerprint": "7734f3c0ce27dc51",
   "tokens": {
    "arrow:不是=2205>2183": 1,
    "arrow:对账基准是=674>630": 1,
+   "arrow:总数=43>44": 1,
    "bold:0": 3,
    "bold:1": 1,
    "bold:11": 1,
@@ -13,6 +14,7 @@
    "count:105章": 1,
    "count:10条": 1,
    "count:11次": 1,
+   "count:1条": 1,
    "count:2205字": 2,
    "count:43源": 2,
    "count:7份": 1,
@@ -768,11 +770,11 @@
   }
  },
  "docs/parity/steps/M0-S6b-evidence.md": {
-  "digit_count": 172,
-  "fingerprint": "c5082a16b05646fa",
+  "digit_count": 203,
+  "fingerprint": "f79f90140cd8dc5e",
   "tokens": {
    "count:12条": 1,
-   "count:1条": 2,
+   "count:1条": 3,
    "count:1秒": 1,
    "count:2条": 1,
    "count:3秒": 1,

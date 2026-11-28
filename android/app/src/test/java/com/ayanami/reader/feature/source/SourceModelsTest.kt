@@ -103,6 +103,18 @@ class SourceModelsTest {
     }
 
     @Test
+    fun passedButNeverCheckedStillHidesRespondTime() {
+        // 状态被写成 PASSED，但 checkedAt = 0（从未真正测过）→ 仍然不显示耗时，
+        // 否则就是「编造一个测出来的 3 分」。
+        val fake = item(checkStatus = "PASSED", respondTimeMs = 180_000)
+            .copy(checkedAt = 0L)
+        assertNull(SourceStatusText.detail(fake))
+        // 真测过才显示
+        val real = fake.copy(checkedAt = 1_795_000_000_000L)
+        assertEquals("3 分", SourceStatusText.detail(real))
+    }
+
+    @Test
     fun respondTimeHiddenWhenNeverChecked() {
         // 12 条源的 respondTime 停在默认 180000（从没测过）。
         // 照直显示「3 分」等于编造「测过但很慢」。
