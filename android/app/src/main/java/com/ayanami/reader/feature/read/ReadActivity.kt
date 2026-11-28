@@ -9,6 +9,10 @@ import android.view.ViewGroup
 import androidx.core.view.doOnLayout
 import android.widget.FrameLayout
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.fillMaxSize
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.help.config.ReadBookConfig
@@ -115,6 +119,24 @@ class ReadActivity : AppCompatActivity(),
     /** 正文是否已经加载完（`ReadView.CallBack.isInitFinish`）。 */
     private var initFinish = false
 
+    // ============================================================
+    // 菜单 / 显示抽屉的状态
+    // ============================================================
+
+    /**
+     * 当前 chrome 状态。**必须是 Compose 的 `mutableStateOf`**，
+     * 否则改了它 UI 不会重组（M0-S6b 多选用 `linkedSetOf` 就是这个坑）。
+     */
+    internal var chrome by mutableStateOf(ReaderChrome.NONE)
+        private set
+
+    /**
+     * 面板上展示的样式快照。同样必须是 Compose state ——
+     * 它由「读 `ReadBookConfig` 的真实值」生成，改动后要重组才能反映。
+     */
+    internal var styleState by mutableStateOf(ReaderStyleState())
+        private set
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -135,25 +157,40 @@ class ReadActivity : AppCompatActivity(),
         val bg = runCatching { Color.parseColor(ReadBookConfig.config.bgStr) }
             .getOrDefault(Color.WHITE)
 
-        val root = FrameLayout(this).apply {
-            setBackgroundColor(bg)
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT,
-            )
-        }
+        // ReadView 先建好 —— Compose 的 AndroidView 工厂里要用同一个实例，
+        // 而且四个惰性委托 getter 都指向它。
         readView = ReadView(this, readViewAttrs(this))
-        root.addView(
-            readView,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT,
+
+        // ============================================================
+        // 根容器：ComposeView。底层是引擎的 ReadView（AndroidView），
+        // 上层按 chrome 状态叠加自己的菜单（Compose 重写，R-RDR-1）。
+        // ============================================================
+        val root = androidx.compose.ui.platform.ComposeView(this).apply {
+            setBackgroundColor(bg)
+        }
+        setContentView(
+            root,
+            ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
             ),
         )
-        setContentView(root)
+        root.setContent {
+            com.ayanami.reader.design.theme.AppTheme {
+                ReaderRoot(
+                    activity = this,
+                    readView = readView,
+                    modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+                )
+            }
+        }
 
         // 引擎靠 `ReadBook.register` 设回调（ReadBook.kt:2200）
         ReadBook.register(this)
+
+        // ★ 必须自己订阅 UP_CONFIG —— 引擎只负责「发」，宿主负责「执行」。
+        // 不订阅的表现就是「显示抽屉里改了字号但正文没变」（假开关）。
+        subscribeConfigEvents()
 
         // 初始化顺序照抄 ReadBookViewModel.initData，但不依赖它的 ViewModel：
         // resetData(同书则 upData) → setProgress → loadContent
@@ -177,6 +214,9 @@ class ReadActivity : AppCompatActivity(),
             readView.upPageAnim()
             ReadBook.loadContent(resetPageOffset = true)
             initFinish = true
+            // 正文加载完才能拿到真实的章节/页数 —— 此时刷新面板快照，
+            // 否则菜单打开时显示的是 ReaderStyleState() 的全默认值。
+            refreshStyleState()
             // 不要自己再调 `readView.upContent()` ——
             // 引擎 `loadContent` 内部会通过 `callBack.upContent()` 通知，
             // 而 `ReadView.upContent` 自己用 `post {}` 处理线程。
@@ -227,6 +267,243 @@ class ReadActivity : AppCompatActivity(),
             runCatching { readView.pageDelegate?.onDestroy() }
         }
         super.onDestroy()
+    }
+
+    // ==================================================================
+    // 菜单 / 显示抽屉的动作（由 ReaderRoot 调用）
+    // ==================================================================
+
+    /** 首启引导是否要显示（只在第一次进阅读器时）。 */
+    internal fun shouldShowGuide(): Boolean = !ReaderGuidePrefs.hasSeen(this)
+
+    internal fun markGuideSeen() = ReaderGuidePrefs.markSeen(this)
+
+    /**
+     * 九宫格当前配置。
+     *
+     * S7b 用**出厂默认**（`ClickZones.defaultAction`）；
+     * 读用户自定义的 `ReadConfig.clickTopLeft` 等键留到 S7c ——
+     * 那时要做 `ClickActionConfigDialog` 的等价物。
+     * **这里如实标注**：引导页展示的是默认值，不是用户改过的值。
+     */
+    internal fun tapZones(): List<ClickZones.Zone> =
+        ClickZones.grid { zone -> ClickZones.defaultAction(zone) }
+
+    /** 重新从 `ReadBookConfig` 读真实值，刷新面板快照。 */
+    internal fun refreshStyleState() {
+        val cfg = ReadBookConfig
+        val cur = ReadBook.curTextChapter
+        styleState = ReaderStyleState(
+            chapterTitle = cur?.chapter?.title ?: bookNameSnapshot(),
+            chapterIndex = ReadBook.durChapterIndex,
+            chapterCount = ReadBook.chapterSize,
+            progressInChapter = chapterFraction(cur),
+            fontSize = cfg.textSize.toFloat(),
+            letterSpacing = cfg.letterSpacing,
+            lineSpacing = cfg.lineSpacingExtra.toFloat(),
+            paragraphSpacing = cfg.paragraphSpacing.toFloat(),
+            pageAnim = cfg.pageAnim,
+            themeIndex = ReadBookConfig.readStyleSelect.coerceIn(0, ReaderStyleModels.themes.lastIndex),
+            textColor = cfg.textColor.toLong() and 0xFFFFFFFFL,
+            bgColor = parseThemeColor(cfg.config.bgStr),
+        )
+    }
+
+    /**
+     * 章内进度 0..1。
+     *
+     * `TextChapter` **没有 `charSize`** —— 长度要由
+     * `getReadLength(pageIndex)`（该页在章内的字符偏移）推出来：
+     * 取最后一页的起始偏移 + 末页自身长度 ≈ 全章长度。
+     * 用「页数」当分母是错的（每页字数不同）。
+     */
+    private fun chapterFraction(cur: io.legado.app.ui.book.read.page.entities.TextChapter?): Float {
+        if (cur == null) return 0f
+        val lastIdx = (cur.pageSize - 1).coerceAtLeast(0)
+        val lastStart = cur.getReadLength(lastIdx)
+        // 末页起始 + 末页长度：末页长度拿不到时退化成「末页起始」，误差最多一页
+        val total = if (lastStart > 0) lastStart else 1
+        return (ReadBook.durChapterPos.toFloat() / total).coerceIn(0f, 1f)
+    }
+
+    /**
+     * 把引擎的  /  主题串解析成 ARGB Long。
+     * 解析失败时退回不透明白色（不是随意的黑 —— 白底黑字至少可读）。
+     */
+    private fun parseThemeColor(str: String?): Long = runCatching {
+        val s = str?.trim()?.removePrefix("#") ?: return 0xffffffffL
+        when (s.length) {
+            6 -> 0xff000000L or s.toLong(16)
+            8 -> s.toLong(16)
+            else -> 0xffffffffL
+        }
+    }.getOrDefault(0xffffffffL)
+
+    private fun bookNameSnapshot(): String = runCatching { book.name }.getOrDefault("")
+
+    /** 显示抽屉：从菜单进 C 态。 */
+    internal fun showStyleSheet() {
+        chrome = ReaderChrome.STYLE
+        refreshStyleState()
+    }
+
+    /** 「设置」入口：引擎的阅读设置（`MoreConfigDialog`）不是 Activity，
+     *  S7b 先打开引擎常用的杂项设置页（`otherConfig`），并如实登记偏差。 */
+    internal fun openReaderSettings() {
+        runCatching {
+            startActivity(
+                android.content.Intent().apply {
+                    component = android.content.ComponentName(
+                        packageName,
+                        "io.legado.app.ui.config.ConfigActivity",
+                    )
+                    putExtra("configTag", "otherConfig")
+                },
+            )
+        }
+    }
+
+    internal fun prevChapter() {
+        if (ReadBook.durChapterIndex > 0) {
+            ReadBook.loadContent(ReadBook.durChapterIndex - 1)
+            afterChapterJump()
+        }
+    }
+
+    internal fun nextChapter() {
+        if (ReadBook.durChapterIndex < ReadBook.chapterSize - 1) {
+            ReadBook.loadContent(ReadBook.durChapterIndex + 1)
+            afterChapterJump()
+        }
+    }
+
+    /** 拖动进度条：按章内比例跳字符偏移。 */
+    internal fun seekToProgress(fraction: Float) {
+        val cur = ReadBook.curTextChapter ?: return
+        val lastIdx = (cur.pageSize - 1).coerceAtLeast(0)
+        val total = cur.getReadLength(lastIdx).coerceAtLeast(1)
+        val pos = (total * fraction.coerceIn(0f, 1f)).toInt()
+        ReadBook.setPageIndex(
+            ReadBook.curTextChapter?.getPageIndexByCharIndex(pos) ?: 0,
+        )
+        readView.post { readView.upContent() }
+        refreshStyleState()
+    }
+
+    private fun afterChapterJump() {
+        readView.post {
+            readView.upPageAnim()
+            readView.upContent()
+            refreshStyleState()
+        }
+    }
+
+    // ---------- 显示抽屉：每一项都真的写回 + 发事件 ----------
+
+    internal fun setFontSize(value: Float) {
+        ReadBookConfig.textSize = value.toInt()
+        applyConfig(ConfigChannel.TEXT_METRICS)
+    }
+
+    internal fun setLetterSpacing(value: Float) {
+        ReadBookConfig.letterSpacing = value
+        applyConfig(ConfigChannel.TEXT_METRICS)
+    }
+
+    internal fun setLineSpacing(value: Float) {
+        ReadBookConfig.lineSpacingExtra = value.toInt()
+        applyConfig(ConfigChannel.TEXT_METRICS)
+    }
+
+    internal fun setParagraphSpacing(value: Float) {
+        ReadBookConfig.paragraphSpacing = value.toInt()
+        applyConfig(ConfigChannel.TEXT_METRICS)
+    }
+
+    internal fun setPageAnim(value: Int) {
+        ReadBookConfig.pageAnim = value
+        applyConfig(ConfigChannel.PAGE_TURN)
+    }
+
+    internal fun applyReaderTheme(index: Int) {
+        // readStyleSelect 选的就是 configList 里的第 n 项（=readConfig.json 的第 n 项）
+        ReadBookConfig.readStyleSelect = index.coerceIn(0, ReaderStyleModels.themes.lastIndex)
+        // ★ 必须清排版缓存：正文颜色是**排进 `TextPage` 的**（不是 View 属性），
+        // 只发 `UP_CONFIG` 而不清缓存的话，背景变了、正文颜色还是旧的
+        // （实测：切到「白」后白底白字，几乎看不见）。
+        // `clearTextChapter()` 让下一轮 loadContent 重新排版，颜色才跟着换。
+        runCatching { ReadBook.clearTextChapter() }
+        applyConfig(ConfigChannel.THEME)
+    }
+
+    /**
+     * 写回后统一入口：落盘 + 发事件 + 自己执行重排 + 刷新面板。
+     *
+     * **不落盘**的话退出重进就回到默认值（用户会认为「设置没保存」）；
+     * **不发事件**的话引擎不知道要重排（「改了没反应」）。
+     * 两件都必须做。
+     */
+    private fun applyConfig(channels: ArrayList<Int>) {
+        ReadBookConfig.save()
+        io.legado.app.utils.postEvent(io.legado.app.constant.EventBus.UP_CONFIG, channels)
+        // 自己也执行一遍 —— 引擎只负责发，宿主负责执行（见 subscribeConfigEvents）
+        executeChannels(channels)
+        // 根视图（ComposeView）的背景也要跟着换，否则切换主题后会露出旧底色
+        if (ConfigChannel.BG in channels) {
+            val bg = parseThemeColor(ReadBookConfig.config.bgStr)
+            findViewById<android.view.View>(android.R.id.content)
+                ?.setBackgroundColor(bg.toInt())
+        }
+        refreshStyleState()
+    }
+
+    /**
+     * 订阅 `EventBus.UP_CONFIG` 并执行重排。
+     *
+     * ## 为什么必须自己订阅
+     * 引擎的 `ReadBookActivity` 是通过 `BaseActivity` 的 `observeEvent` 执行的，
+     * 但引擎**只负责 `postEvent`**，没有任何全局消费者。
+     * 不订阅的表现：显示抽屉里拖字号，面板数字变了但正文纹丝不动（假开关）。
+     *
+     * 通道语义见 [ConfigChannel]。
+     */
+    private fun subscribeConfigEvents() {
+        // `observeEvent` 是 AppCompatActivity 的 inline reified 扩展，
+        // 在成员函数里用会踩类型推断；直接用 LiveEventBus 更明确。
+        com.jeremyliao.liveeventbus.LiveEventBus
+            .get(io.legado.app.constant.EventBus.UP_CONFIG, ArrayList::class.java)
+            .observe(this) { event ->
+                @Suppress("UNCHECKED_CAST")
+                val values = event as? ArrayList<Int> ?: return@observe
+                if (values.isNotEmpty()) executeChannels(values)
+            }
+    }
+
+    /** 执行 `UP_CONFIG` 的 14 个通道（映射照抄 `ReadBookActivity.kt:3291`）。 */
+    private fun executeChannels(values: List<Int>) {
+        if (!this::readView.isInitialized) return
+        values.forEach { value ->
+            when (value) {
+                ConfigChannel.SYSTEM_UI -> applyImmersive()
+                ConfigChannel.BG -> readView.upBg()
+                ConfigChannel.STYLE -> readView.upStyle()
+                ConfigChannel.BG_ALPHA -> readView.upBgAlpha()
+                ConfigChannel.PAGE_SLOP -> readView.upPageSlopSquare()
+                ConfigChannel.LOAD_CONTENT -> if (initFinish) {
+                    ReadBook.loadContent(
+                        resetPageOffset = ReadBook.isScroll,
+                        readPositionVersion = readView.getReadPositionVersion(),
+                    )
+                }
+                ConfigChannel.CONTENT -> readView.upContent(resetPageOffset = false)
+                ConfigChannel.CHAPTER_STYLE -> io.legado.app.ui.book.read.page.provider.ChapterProvider.upStyle()
+                ConfigChannel.TEXT_PAGE -> readView.invalidateTextPage()
+                ConfigChannel.LAYOUT -> io.legado.app.ui.book.read.page.provider.ChapterProvider.upLayout()
+                ConfigChannel.RENDER_TASK -> readView.submitRenderTask()
+                ConfigChannel.TOUCH_CLICK -> readView.upPageTouchClick()
+                ConfigChannel.PAGE_ANIM -> readView.upPageAnim()
+            }
+        }
     }
 
     // ==================================================================
@@ -320,11 +597,13 @@ class ReadActivity : AppCompatActivity(),
     }
 
     /**
-     * 点屏幕中间 → 应该弹菜单。
-     * **S7b 才做**，这里只记日志，绝不假装实现了菜单。
+     * 点屏幕中间 → 开关菜单（状态 B）。
+     *
+     * 引擎在 `ReadView.onTouchEvent` 里判定「点中间」后调这个回调。
      */
     override fun showActionMenu() {
-        android.util.Log.d(TAG, "showActionMenu() — 状态 B 菜单留 S7b")
+        chrome = if (chrome == ReaderChrome.NONE) ReaderChrome.MENU else ReaderChrome.NONE
+        android.util.Log.d(TAG, "showActionMenu() → chrome=$chrome")
     }
 
     override fun showTextActionMenu() {

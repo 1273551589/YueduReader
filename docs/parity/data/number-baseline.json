@@ -1,11 +1,12 @@
 {
  "docs/parity/DEVIATIONS.md": {
-  "digit_count": 741,
-  "fingerprint": "f791d9e48049c719",
+  "digit_count": 767,
+  "fingerprint": "bb442d33c296d3f3",
   "tokens": {
    "arrow:不是=2205>2183": 1,
    "arrow:对账基准是=674>630": 1,
    "arrow:总数=43>44": 1,
+   "arrow:页数=2>4": 1,
    "bold:0": 3,
    "bold:0/0": 1,
    "bold:1": 1,
@@ -58,8 +59,8 @@
   }
  },
  "docs/parity/STEP-LEDGER.md": {
-  "digit_count": 1386,
-  "fingerprint": "e8a0fb81f1f3e611",
+  "digit_count": 1399,
+  "fingerprint": "e904107e5ab0638c",
   "tokens": {
    "arrow:READABLE=4>8": 2,
    "arrow:TintHelper=58>88": 1,
@@ -892,6 +893,37 @@
    "verdict:SPEC-DEFECT@2": 1,
    "verdict:SPEC-DEFECT@3": 1,
    "verdict:SPEC-DEFECT@4": 1
+  }
+ },
+ "docs/parity/steps/M0-S7b-evidence.md": {
+  "digit_count": 161,
+  "fingerprint": "01e7b49cc379676d",
+  "tokens": {
+   "bold:34": 1,
+   "count:105章": 2,
+   "ratio:1/2": 1,
+   "ratio:1/4": 1,
+   "sratio:1 / 105": 2,
+   "sratio:1/2": 1,
+   "sratio:1/4": 1,
+   "verdict:PASS@0": 1,
+   "verdict:PASS@1": 1,
+   "verdict:PASS@2": 1,
+   "verdict:PASS@3": 1,
+   "verdict:PASS@4": 1,
+   "verdict:PASS@5": 1
+  }
+ },
+ "docs/parity/steps/M0-S7b.md": {
+  "digit_count": 149,
+  "fingerprint": "5d754adbc7c61669",
+  "tokens": {
+   "count:105章": 1,
+   "count:20字": 1,
+   "count:3字": 1,
+   "count:44条": 1,
+   "verdict:PASS@0": 1,
+   "verdict:PASS@1": 1
   }
  }
 }
