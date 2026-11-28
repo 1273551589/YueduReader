@@ -1,7 +1,7 @@
 {
  "docs/parity/DEVIATIONS.md": {
   "digit_count": 557,
-  "fingerprint": "536239b24ac241b4",
+  "fingerprint": "9447649ce1a4b9b2",
   "tokens": {
    "arrow:不是=2205>2183": 1,
    "arrow:对账基准是=674>630": 1,
@@ -50,8 +50,8 @@
   }
  },
  "docs/parity/STEP-LEDGER.md": {
-  "digit_count": 1300,
-  "fingerprint": "99f6d585e14c7b32",
+  "digit_count": 1306,
+  "fingerprint": "0d6554ce4ba14193",
   "tokens": {
    "arrow:READABLE=4>8": 2,
    "arrow:TintHelper=58>88": 1,
@@ -111,13 +111,13 @@
    "verdict:CONDITIONAL-PASS@11": 1,
    "verdict:CONDITIONAL-PASS@12": 1,
    "verdict:CONDITIONAL-PASS@2": 1,
-   "verdict:CONDITIONAL-PASS@39": 1,
+   "verdict:CONDITIONAL-PASS@41": 1,
    "verdict:CONDITIONAL-PASS@5": 1,
    "verdict:CONDITIONAL-PASS@7": 1,
    "verdict:CONDITIONAL-PASS@8": 1,
    "verdict:CONDITIONAL-PASS@9": 1,
-   "verdict:DEFERRED@40": 1,
-   "verdict:DEFERRED@44": 1,
+   "verdict:DEFERRED@42": 1,
+   "verdict:DEFERRED@46": 1,
    "verdict:FAIL@10": 1,
    "verdict:FAIL@13": 1,
    "verdict:FAIL@14": 1,
@@ -133,13 +133,13 @@
    "verdict:FAIL@26": 1,
    "verdict:FAIL@29": 1,
    "verdict:FAIL@3": 1,
-   "verdict:FAIL@32": 1,
-   "verdict:FAIL@35": 1,
-   "verdict:FAIL@36": 1,
+   "verdict:FAIL@34": 1,
+   "verdict:FAIL@37": 1,
    "verdict:FAIL@38": 1,
-   "verdict:FAIL@42": 1,
-   "verdict:FAIL@45": 1,
-   "verdict:FAIL@46": 1,
+   "verdict:FAIL@40": 1,
+   "verdict:FAIL@44": 1,
+   "verdict:FAIL@47": 1,
+   "verdict:FAIL@48": 1,
    "verdict:FAIL@6": 1,
    "verdict:PASS@0": 1,
    "verdict:PASS@24": 1,
@@ -148,13 +148,15 @@
    "verdict:PASS@28": 1,
    "verdict:PASS@30": 1,
    "verdict:PASS@31": 1,
-   "verdict:PASS@34": 1,
-   "verdict:PASS@37": 1,
+   "verdict:PASS@32": 1,
+   "verdict:PASS@33": 1,
+   "verdict:PASS@36": 1,
+   "verdict:PASS@39": 1,
    "verdict:PASS@4": 1,
-   "verdict:PASS@47": 1,
-   "verdict:SPEC-DEFECT@33": 1,
-   "verdict:SPEC-DEFECT@41": 1,
-   "verdict:SPEC-DEFECT@43": 1
+   "verdict:PASS@49": 1,
+   "verdict:SPEC-DEFECT@35": 1,
+   "verdict:SPEC-DEFECT@43": 1,
+   "verdict:SPEC-DEFECT@45": 1
   }
  },
  "docs/parity/dev-sfacg.md": {
@@ -729,7 +731,7 @@
  },
  "docs/parity/steps/M0-S6a-evidence.md": {
   "digit_count": 230,
-  "fingerprint": "93454b835126ae33",
+  "fingerprint": "c398a9fabd0f49b1",
   "tokens": {
    "bold:104": 1,
    "bold:2102/0/0": 1,
