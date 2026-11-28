@@ -99,9 +99,7 @@ internal object ReaderProgress {
      */
     fun pageIndexForPos(pageStarts: List<Int>, charPos: Int): Int {
         // 页号**不能返回 -1**：调用方会拿它去 `pages[index]`，负数直接越界。
-        // 空页表 / 位置落在首页之前，一律归 0（首页）。
         if (pageStarts.isEmpty()) return 0
-        if (charPos < pageStarts.first()) return 0
         var low = 0
         var high = pageStarts.lastIndex
         var found = -1
@@ -114,6 +112,12 @@ internal object ReaderProgress {
                 high = mid - 1
             }
         }
+        // `found < 0` 有两种来源，都要归 0（首页）：
+        // 1. `charPos` 小于所有页起始（位置在首页之前）
+        // 2. `pageStarts` **不是升序**（调用方传了未排序的页表）—— 二分失效，找不到任何页
+        // 所以这个守卫**不是死代码**：审核实测「改坏它测试仍绿」是因为
+        // 当时的测试只喂了有序表 + 负偏移，走不到这条路径。
+        // `ReaderStateATest.unsortedPageStartsFallsBackToFirstPage` 现在覆盖它。
         return if (found < 0) 0 else found
     }
 

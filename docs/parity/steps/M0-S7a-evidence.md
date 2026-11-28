@@ -115,10 +115,10 @@ FATAL = 0
 ```
 $ bash ./gradlew :app:assembleDebug            → BUILD SUCCESSFUL
 $ bash ./gradlew :app:testDebugUnitTest --rerun-tasks
-  tests=2157 failures=0 errors=0
+  tests=2158 failures=0 errors=0
 ```
 
-**2157 = M0-S6c 的 2144 + 本步新增 13**（`ReaderStateATest`）。
+**2158 = M0-S6c 的 2144 + 本步新增 14**（`ReaderStateATest`）。
 
 **我的代码零警告**（主源集 + 测试源集，`grep '^w:.*com/ayanami/reader'` = 0）。
 
@@ -126,8 +126,35 @@ $ bash ./gradlew :app:testDebugUnitTest --rerun-tasks
 第一版 `ReaderProgress.pageIndexForPos` 在「空页表」和「负偏移」时返回 **`-1`**，
 而调用方会拿它去 `pages[index]` → **负数越界**。测试红了才发现，已修为归 0（首页）。
 
-### 变异测试
-（本步未单独做变异；C4/C2 的真机实测已是端到端证据）
+### 变异测试（审核抓出一次「变异存活」，已修）
+
+**审核实测**：把 `pageIndexForPos` 的 `return if (found < 0) 0 else found`
+改成 `return found` → **13/13 全绿，变异存活**。
+
+原因：当时有个前置守卫 `if (charPos < pageStarts.first()) return 0`，
+把手上的用例（有序表 + 负偏移）都提前拦住了，**走不到那条守卫**。
+→ 那条守卫对已有测试而言是**死代码**，`negativePosIsSafe` 是空壳断言。
+
+**修法**：
+1. 删掉前置守卫（其逻辑已由 `found < 0` 分支覆盖）
+2. 补一个**能真正到达**该分支的用例 `unsortedPageStartsFallsBackToFirstPage`
+   —— 喂一个**未排序**的页表，二分找不到任何页，`found` 保持 -1
+
+**复验**：再注入 `return found` → **2 个测试变红**
+（`unsortedPageStartsFallsBackToFirstPage` + `negativePosIsSafe`）→ 已还原。
+
+## DEV-038 归因被审核推翻（重要）
+
+第一版证据写「正文『发布』污染是因为设备上的书源还没换成修好的版本」。
+**审核实测推翻**：设备的 `ruleContent` **已包含** DEV-005 修复串，书源早就是好的。
+
+**真因是陈旧章节缓存**：缓存 mtime `2026-11-27 06:15` < DEV-005 修复时刻 `15:50`。
+审核做决定性实验：备份缓存目录 → 删除 → 重进 → 「发布」完全消失。
+**Director 复验**：`uiautomator dump` 里「发布」计数 = 0，正文干净
+（截图 `out/m0-s7a-after-cache-fix.png`，页脚 `2/2 1.0%`）。
+
+**这个错误如果带进 M0-S8 会导致「做了动作但污染依旧」**，已在 DEV-038 写明正确处置
+（缓存失效，不是导入书源）。
 
 ## C8 — S7b 未做的部分 → **已登记 DEV-037**
 

@@ -1,12 +1,13 @@
 {
  "docs/parity/DEVIATIONS.md": {
-  "digit_count": 716,
-  "fingerprint": "c809a120053c88fb",
+  "digit_count": 741,
+  "fingerprint": "f791d9e48049c719",
   "tokens": {
    "arrow:不是=2205>2183": 1,
    "arrow:对账基准是=674>630": 1,
    "arrow:总数=43>44": 1,
    "bold:0": 3,
+   "bold:0/0": 1,
    "bold:1": 1,
    "bold:11": 1,
    "bold:12": 1,
@@ -21,8 +22,9 @@
    "count:43源": 2,
    "count:7份": 1,
    "count:998字": 1,
-   "ratio:0/0": 1,
+   "ratio:0/0": 2,
    "ratio:11/11": 2,
+   "sratio:0/0": 1,
    "sratio:11/11": 2,
    "sratio:143/1433": 1,
    "sratio:1675/1567": 1,
@@ -845,8 +847,8 @@
   }
  },
  "docs/parity/steps/M0-S7a-evidence.md": {
-  "digit_count": 140,
-  "fingerprint": "f166973dad033fd9",
+  "digit_count": 173,
+  "fingerprint": "88cb210b232b5f2d",
   "tokens": {
    "assign:FATAL=0": 1,
    "count:2条": 1,
@@ -855,10 +857,12 @@
    "count:7次": 1,
    "ratio:034/035/036": 1,
    "ratio:1/2": 2,
-   "ratio:2/2": 1,
+   "ratio:13/13": 1,
+   "ratio:2/2": 2,
    "sratio:034/035/036": 1,
    "sratio:1/2": 2,
-   "sratio:2/2": 1,
+   "sratio:13/13": 1,
+   "sratio:2/2": 2,
    "verdict:FAIL@8": 1,
    "verdict:PASS@1": 1,
    "verdict:PASS@2": 1,

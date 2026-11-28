@@ -66,6 +66,20 @@ class ReaderStateATest {
     }
 
     @Test
+    fun unsortedPageStartsFallsBackToFirstPage() {
+        // 这个用例**专门**为 `if (found < 0) 0 else found` 那条守卫写的。
+        // 审核实测「把它改成 `found` 测试仍绿」—— 因为当时的用例都是
+        // 有序表 + 负偏移，被前置守卫拦住了，走不到二分返回 -1 的路径。
+        //
+        // 未排序的页表在二分下会找不到任何一页（found 保持 -1），
+        // 此时必须归 0，否则调用方 `pages[-1]` 越界。
+        val unsorted = listOf(500, 100, 900)
+        val idx = ReaderProgress.pageIndexForPos(unsorted, 50)   // 50 比所有元素都小
+        assertEquals(0, idx)
+        assertTrue("页号不能是负数", idx >= 0)
+    }
+
+    @Test
     fun negativePosIsSafe() {
         val starts = listOf(0, 300, 650)
         assertEquals(0, ReaderProgress.pageIndexForPos(starts, -1))
