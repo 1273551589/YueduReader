@@ -38,7 +38,7 @@
 | M0-S7 | 阅读器（AndroidView ReadView + Compose 菜单 + 3×3 点击区 + 首启引导） | | | | | | | |
 | M0-S7a | 阅读器状态 A（沉浸态正文 + 进度） | `5c2b337` | Director | 2 | rev-m0s7a-558e0b3（CONDITIONAL-PASS，变异存活 + DEV-038 归因错）→ Director 收掉 | **PASS**（2 项实质已修） | `docs/parity/steps/M0-S7a-evidence.md` + `out/m0-s7a-*.png` + `feature/read/**` | 2026-11-28 22:20 |
 | M0-S7b | 阅读器状态B菜单 + 状态C抽屉 + 首启引导 | `e350045` | Director | 2 | reviewer-s7b-2026-11-28-23h（FAIL：5 项阻塞，含我造假证据）→ **reviewer-s7b-r2-2026-11-28-23h54 PASS** | **PASS**（5 项阻塞全关） | `docs/parity/steps/M0-S7b-evidence.md` + `out/m0-s7b-*.png` + `feature/read/**` | 2026-11-29 00:10 |
-| M0-S7c | 目录页 + 逐项验证 + 拖动跳章 | `c4a442e` | Director | 1 | pending | pending | `docs/parity/steps/M0-S7c-evidence.md` + `out/m0-s7c-*.png` + `feature/read/**` | 2026-11-29 00:55 |
+| M0-S7c | 目录页 + 逐项验证 + 拖动跳章 | `c4a442e` | Director | 2 | reviewer-s7c-20261129-00h44 **PASS**（独立复现全部三项）| **PASS** | `docs/parity/steps/M0-S7c-evidence.md` + `out/m0-s7c-*.png` + `feature/read/**` | 2026-11-29 01:15 |
 | M0-S8 | 体检 + 后台巡检 + 43 源回归台账 | | | | | | | |
 | M0-S9 | 最小 MOD SDK + 示例 MOD | | | | | | | |
 | M0-S10 | 模块级审计（1.7）+ 发布产物 | | | | | | | |
