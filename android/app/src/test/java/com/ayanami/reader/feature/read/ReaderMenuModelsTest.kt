@@ -58,11 +58,20 @@ class ReaderMenuModelsTest {
     }
 
     @Test
-    fun textMetricsChannelsIncludeRelayout() {
-        // 改字号/字距/行距/段距必须触发重排，否则数字变了但正文不动
-        assertTrue(ConfigChannel.STYLE in ConfigChannel.TEXT_METRICS)
-        assertTrue(ConfigChannel.CONTENT in ConfigChannel.TEXT_METRICS)
-        assertTrue(ConfigChannel.TEXT_PAGE in ConfigChannel.TEXT_METRICS)
+    fun textMetricsChannelsMatchEngineReadStyleDialog() {
+        // 引擎 `ReadStyleDialog:152-166` 四个滑杆（字号/字距/行距/段距）**全都是**
+        //     postEvent(EventBus.UP_CONFIG, arrayListOf(8, 5))
+        // 这条断言原本写的是 [2,6,9,11]（我最初的错版），审核实测证明那不够：
+        // 只重画当前页、不重新分页 → 页脚页数不动 + 正文出现新旧排版重影。
+        assertEquals(
+            listOf(ConfigChannel.CHAPTER_STYLE, ConfigChannel.LOAD_CONTENT),
+            ConfigChannel.TEXT_METRICS,
+        )
+        // 尤其必须有 LOAD_CONTENT —— 它是「重新分页」的唯一通道
+        assertTrue(
+            "改排版必须重新分页，否则页脚页数不更新",
+            ConfigChannel.LOAD_CONTENT in ConfigChannel.TEXT_METRICS,
+        )
     }
 
     @Test

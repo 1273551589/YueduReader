@@ -75,8 +75,24 @@ internal object ConfigChannel {
 
     // ---------- 常用组合（照抄 ReadStyleDialog 的用法） ----------
 
-    /** 字号 / 字距 / 行距 / 段距 / 缩进：整套排版要重做。 */
-    val TEXT_METRICS = arrayListOf(STYLE, CONTENT, TEXT_PAGE, RENDER_TASK)
+    /**
+     * 字号 / 字距 / 行距 / 段距 / 缩进。
+     *
+     * **逐字照抄引擎 `ReadStyleDialog`（:152-166，四个滑杆全都一样）**：
+     * ```kotlin
+     * ReadBookConfig.textSize = ...
+     * postEvent(EventBus.UP_CONFIG, arrayListOf(8, 5))
+     * ```
+     * = `CHAPTER_STYLE` + `LOAD_CONTENT`。
+     *
+     * ## 我曾写成 [2, 6, 9, 11]，为什么是错的
+     * `2`(upStyle) / `6`(upContent) / `9`(重绘) / `11`(渲染任务) 只是**重画当前页**，
+     * 不会**重新分页**。后果（审核实测）：
+     * - 字号 34→15，正文文字变小了，但页脚还是 `1/4`（分页没重算）
+     * - 34→23，正文出现**新旧排版叠加的重影**
+     * 而 `5`(loadContent) 才会重新排版并重算页数，`8` 让章节样式缓存失效。
+     */
+    val TEXT_METRICS = arrayListOf(CHAPTER_STYLE, LOAD_CONTENT)
 
     /**
      * 主题 / 背景色。

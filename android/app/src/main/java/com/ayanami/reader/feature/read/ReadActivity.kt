@@ -234,8 +234,8 @@ class ReadActivity : AppCompatActivity(),
                 hideStatusBar = ReadBookConfig.hideStatusBar,
                 hideNavigationBar = ReadBookConfig.hideNavigationBar,
                 isInMultiWindow = isInMultiWindowMode,
-                // 状态 A 没有 chrome（菜单 S7b 才做）
-                chromeVisible = false,
+                // 有 chrome（菜单/抽屉）时不能藏系统栏
+                chromeVisible = chrome.hasChrome,
                 darkStatusIconsOnPage = ReadBookConfig.config.curStatusIconDark(),
             ),
         )
@@ -603,6 +603,11 @@ class ReadActivity : AppCompatActivity(),
      */
     override fun showActionMenu() {
         chrome = if (chrome == ReaderChrome.NONE) ReaderChrome.MENU else ReaderChrome.NONE
+        // ★ 必须重算系统栏：菜单开着时不能藏系统栏，否则菜单被系统栏压住。
+        // 审核抓到第一版这里只改 chrome、从不调 applyImmersive ——
+        // 「菜单开着不能藏系统栏」这条规则实际没接线（只是默认
+        // hideStatusBar=false 让差异不可见）。
+        applyImmersive()
         android.util.Log.d(TAG, "showActionMenu() → chrome=$chrome")
     }
 
