@@ -637,3 +637,42 @@ M0-S8（书源健康检查）如果照第一版写「导入修好的书源然后
   `bgStrEInk` → `bgStrNight` → `bgStr`。
 - **实测**：夜间模式下抽屉与正文现在同为浅绿色系（`out/m0-s7b-night-sheet.png`）。
 - **批准状态**：已修。
+
+## DEV-040 已还 —— 字距/行距/段距/翻页动画已逐项验证（M0-S7c）
+
+- **结论**：四项**全部生效**，`DEV-040` 关闭。
+- **证据**（M0-S7c 的 C2/C3）：
+  - 行距拉满：页脚 `1/15` → `43/43`
+  - 字距拉满：→ `42/43`
+  - 段距拉满：→ `45/48`
+  - 翻页动画：`SimulationPageDelegate` → `ScrollPageDelegate` → `CoverPageDelegate`
+    （delegate **对象真的重建**，不是只改配置值）
+- **为什么 S7b 测不出**：那时 `TEXT_METRICS` 是 `[2,6,9,11]`（只重画当前页）；
+  S7b 修成引擎真实的 `[8,5]` 后，四项走同一条 `loadContent` 重排通道。
+
+## DEV-041 已还 —— 目录页已做（M0-S7c）
+
+- **事实**：菜单「目录」不再打日志，而是打开自己的 Compose 目录页（105 章列表）。
+- **验证**：点第 6 项后标题/页脚/DB `durChapterIndex` 三处一致变成第 5 章。
+- **仍未做**：引擎 `TocActivity` 的分组、书签页、字数、更新时间、TXT 规则调试。
+  本页只有「列表 + 当前章高亮 + 搜索 + 正逆序 + 点击跳章」。
+
+## DEV-043 — 目录跳章第一版用了错的引擎 API（已修）
+
+- **错误写法**：`ReadBook.loadContent(index)` —— 只**预取**该章内容，
+  不改 `durChapterIndex`。实测：日志有 `saveContent 第三章若蝶如梦`（内容取到了），
+  但界面仍显示「楔子」、DB 仍是 0。
+- **正确写法**：`ReadBook.setProgress(BookProgress(...))`（`ReadBook.kt:737`），
+  它会 `durChapterIndex = ... → saveRead() → clearTextChapter()
+  → callBack.upContent() → loadContent(resetPageOffset = true)`。
+- **教训**：引擎里同名函数有多个重载，`loadContent(index)` 与
+  `loadContent(resetPageOffset)` 语义完全不同。**必须读源码确认，不能凭名字猜**。
+
+## DEV-044 — 进度条分母算错（已修）
+
+- **错误**：`total = getReadLength(pageSize - 1)` —— 那是**最后一页的起始偏移**，
+  不是章末。分母少整页 → 拖到 50% 实际只到 4.8%。
+- **正确**：`total = 末页起始 + 末页.charSize`（`TextPage.charSize`）。
+- **验证**：点 50% → 气泡 47%、页脚 24/50；点 80% → 气泡 81%、页脚 41/50。
+- **单测锁死**：`ReaderChapterListTest.totalLengthIsNotJustLastStart` 等 4 条，
+  变异回错误写法 → 4 红。

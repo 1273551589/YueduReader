@@ -319,11 +319,23 @@ class ReadActivity : AppCompatActivity(),
      */
     private fun chapterFraction(cur: io.legado.app.ui.book.read.page.entities.TextChapter?): Float {
         if (cur == null) return 0f
+        return (ReadBook.durChapterPos.toFloat() / chapterTotalLength(cur)).coerceIn(0f, 1f)
+    }
+
+    /**
+     * 一章的总字符数。
+     *
+     * `TextChapter.getReadLength(i)` 返回**第 i 页的起始偏移**，
+     * 所以章末 = 最后一页起始 + 最后一页自己的字符数（`TextPage.charSize`）。
+     * 只取前者会让分母偏小整整一页，进度条越拖越偏。
+     */
+    private fun chapterTotalLength(
+        cur: io.legado.app.ui.book.read.page.entities.TextChapter,
+    ): Float {
         val lastIdx = (cur.pageSize - 1).coerceAtLeast(0)
         val lastStart = cur.getReadLength(lastIdx)
-        // 末页起始 + 末页长度：末页长度拿不到时退化成「末页起始」，误差最多一页
-        val total = if (lastStart > 0) lastStart else 1
-        return (ReadBook.durChapterPos.toFloat() / total).coerceIn(0f, 1f)
+        val lastPageSize = runCatching { cur.pages[lastIdx].charSize }.getOrDefault(0)
+        return (lastStart + lastPageSize).coerceAtLeast(1).toFloat()
     }
 
     /**
@@ -397,17 +409,30 @@ class ReadActivity : AppCompatActivity(),
         }
     }
 
-    /** 拖动进度条：按章内比例跳字符偏移。 */
+    /**
+     * 拖动进度条落点。
+     *
+     * ## 为什么只能在「松手」时调
+     * `Slider.onValueChange` 每帧都触发。若在那里直接重排（`upContent`），
+     * 105 章的排版会被打爆，界面卡死。
+     * 所以 `onValueChange` 只更新气泡预览，`onValueChangeFinished` 才调这里。
+     */
     internal fun seekToProgress(fraction: Float) {
         val cur = ReadBook.curTextChapter ?: return
+        // 章总长 = 最后一页的起始偏移 + 最后一页自己的字符数。
+        //
+        // 只取 `getReadLength(lastIndex)` 是**最后一页的起始位置**，不是章末 ——
+        // 用它当分母会让拖动只走到章内很前面（实测拖到 50% 实际只到 4.8%）。
         val lastIdx = (cur.pageSize - 1).coerceAtLeast(0)
-        val total = cur.getReadLength(lastIdx).coerceAtLeast(1)
+        val total = chapterTotalLength(cur).coerceAtLeast(1f)
         val pos = (total * fraction.coerceIn(0f, 1f)).toInt()
         ReadBook.setPageIndex(
             ReadBook.curTextChapter?.getPageIndexByCharIndex(pos) ?: 0,
         )
-        readView.post { readView.upContent() }
-        refreshStyleState()
+        readView.post {
+            readView.upContent()
+            refreshStyleState()
+        }
     }
 
     private fun afterChapterJump() {
@@ -443,6 +468,8 @@ class ReadActivity : AppCompatActivity(),
     internal fun setPageAnim(value: Int) {
         ReadBookConfig.pageAnim = value
         applyConfig(ConfigChannel.PAGE_TURN)
+        // 立刻打一行 delegate 类型，便于验证「真的换了」而不是只改了配置
+        readView.post { logPageDelegate() }
     }
 
     internal fun applyReaderTheme(index: Int) {
@@ -588,8 +615,81 @@ class ReadActivity : AppCompatActivity(),
         applyImmersive()
     }
 
-    override fun openChapterList() {
-        android.util.Log.d(TAG, "openChapterList() — 目录留 S7a-2")
+    override fun openChapterList() = openChapterListPage()
+
+    /** 打开目录页（菜单「目录」入口）。 */
+    internal fun openChapterListPage() {
+        chrome = ReaderChrome.CHAPTERS
+        refreshChapterList()
+    }
+
+    /** 目录数据快照（Compose 状态，切章节后要重组）。 */
+    internal var chapterItems by mutableStateOf<List<ChapterItem>>(emptyList())
+        private set
+
+    /**
+     * 从 Room 读章节列表。
+     * 直接查 `BookChapterDao.getChapterList` —— 与引擎 `TocActivity` 用同一张表。
+     */
+    internal fun refreshChapterList() {
+        runCatching {
+            val list = appDb.bookChapterDao.getChapterList(book.bookUrl)
+            val cur = ReadBook.durChapterIndex
+            chapterItems = list.map {
+                ChapterItem(index = it.index, title = it.title, isCurrent = it.index == cur)
+            }
+        }
+    }
+
+    /** 关闭目录页。 */
+    internal fun closeChapterList() {
+        chrome = ReaderChrome.MENU   // 回菜单，不是直接回正文（用户可能还要选设置）
+    }
+
+    /** 目录里点一章：真的跳过去，并关闭目录。 */
+    internal fun jumpToChapter(index: Int) {
+        if (index == ReadBook.durChapterIndex) {
+            chrome = ReaderChrome.NONE
+            return
+        }
+        // ★ 必须用 `ReadBook.setProgress(...)`，不能用 `loadContent(index)`。
+        //
+        // `loadContent(index, ...)` 只是**预取那一章的内容**，不改
+        // `durChapterIndex`。实测：点了第 3 章，日志里有
+        // `saveContent ... 第三章若蝶如梦`（内容确实取到了），
+        // 但 `books.durChapterIndex` 仍是 0、界面仍显示「楔子」。
+        //
+        // `setProgress`（ReadBook.kt:737）才是官方跳章入口，它做齐了四件事：
+        //   durChapterIndex = ... → saveRead() → clearTextChapter()
+        //   → callBack.upContent() → loadContent(resetPageOffset = true)
+        val target = BookProgress(
+            name = book.name,
+            author = book.author,
+            durChapterIndex = index,
+            durChapterPos = 0,
+            durChapterTime = System.currentTimeMillis(),
+            durChapterTitle = appDb.bookChapterDao.getChapter(book.bookUrl, index)?.title,
+        )
+        ReadBook.setProgress(target)
+        chrome = ReaderChrome.NONE
+        readView.post {
+            readView.upPageAnim()
+            readView.upContent()
+            refreshStyleState()
+            // 跳章后当前章变了，目录快照要重算（下次打开才是对的）
+            refreshChapterList()
+        }
+    }
+
+    /**
+     * 打印当前 `pageDelegate` 类型。
+     *
+     * 用于验证「翻页动画真的换了」—— 只改配置值不算，delegate 必须换类型
+     * （`ReadView.upPageAnim` 的 when 分支决定）。
+     */
+    internal fun logPageDelegate() {
+        val d = runCatching { readView.pageDelegate?.javaClass?.simpleName }.getOrNull()
+        android.util.Log.d(TAG, "pageDelegate = $d  (pageAnim=${ReadBookConfig.pageAnim})")
     }
 
     override fun addBookmark() {

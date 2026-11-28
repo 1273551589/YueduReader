@@ -16,6 +16,9 @@ internal enum class ReaderChrome {
 
     /** 状态 C：显示抽屉（盖在菜单之上） */
     STYLE,
+
+    /** 目录页（全屏抽屉，盖在菜单之上） */
+    CHAPTERS,
     ;
 
     /** 有控件时不能藏系统栏 —— 否则控件会被系统栏压住。 */

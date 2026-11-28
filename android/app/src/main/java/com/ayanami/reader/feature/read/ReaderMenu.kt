@@ -22,6 +22,10 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -152,6 +156,11 @@ internal fun ReaderMenuOverlay(
                         .navigationBarsPadding()
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                 ) {
+                    // ★ 拖动中只更新预览，**松手才真跳**。
+                    // 在 onValueChange 里直接 loadContent 会每帧重排 105 章，界面卡死。
+                    var preview by remember { mutableStateOf<Float?>(null) }
+                    val shown = preview ?: progressInChapter
+
                     // 章节进度：‹prev ━━●━━ next›
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -167,8 +176,12 @@ internal fun ReaderMenuOverlay(
                                 .padding(horizontal = 8.dp, vertical = 14.dp),
                         )
                         Slider(
-                            value = progressInChapter.coerceIn(0f, 1f),
-                            onValueChange = onSeekChapter,
+                            value = shown.coerceIn(0f, 1f),
+                            onValueChange = { preview = it },
+                            onValueChangeFinished = {
+                                preview?.let(onSeekChapter)
+                                preview = null
+                            },
                             modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
                             colors = SliderDefaults.colors(
                                 thumbColor = fg,
@@ -191,7 +204,7 @@ internal fun ReaderMenuOverlay(
                     Text(
                         text = buildString {
                             append("第 ").append(chapterIndex + 1).append(" / ").append(chapterCount).append(" 章")
-                            append(" · ").append((progressInChapter.coerceIn(0f, 1f) * 100).toInt()).append('%')
+                            append(" · ").append((shown.coerceIn(0f, 1f) * 100).toInt()).append('%')
                         },
                         style = AppTheme.typography.meta,
                         color = fg.copy(alpha = 0.8f),

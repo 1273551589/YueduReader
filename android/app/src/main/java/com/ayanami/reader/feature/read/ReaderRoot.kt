@@ -77,7 +77,7 @@ internal fun ReaderRoot(
                 onPrevChapter = { activity.prevChapter() },
                 onNextChapter = { activity.nextChapter() },
                 onSeekChapter = { activity.seekToProgress(it) },
-                onOpenChapterList = { activity.openChapterList() },
+                onOpenChapterList = { activity.openChapterListPage() },
                 onOpenStyle = { activity.showStyleSheet() },
                 onOpenSettings = { activity.openReaderSettings() },
                 showStyleSheet = chrome == ReaderChrome.STYLE,
@@ -92,6 +92,22 @@ internal fun ReaderRoot(
                     showGuide = false
                     activity.markGuideSeen()
                 },
+            )
+        }
+
+        // ---------- 目录页（全屏抽屉） ----------
+        AnimatedVisibility(
+            visible = chrome == ReaderChrome.CHAPTERS,
+            enter = slideInVertically { it },
+            exit = slideOutVertically { it },
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            ReaderChapterList(
+                chapters = activity.chapterItems,
+                textColor = styleState.textColor,
+                bgColor = styleState.bgColor,
+                onSelect = { activity.jumpToChapter(it) },
+                onDismiss = { activity.closeChapterList() },
             )
         }
 
