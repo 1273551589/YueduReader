@@ -71,9 +71,18 @@ internal object SourceBuckets {
     /**
      * `FAILED` 的细分。
      *
-     * ## 判定顺序很重要
-     * 必须先判「规则解析」再判「站点」—— 因为规则失败的消息里
-     * 常带着 URL（如 `https://x.com` 超时），如果先判站点就会全归到 site dead。
+     * ## 判定顺序（两块都要，不冲突）
+     *
+     * 1. **具体失效组名（搜索失效/发现失效/目录失效）最先判** —— 它们是硬事实
+     *    （引擎的 detail 结构是「组名 | 附加说明」，组名在前）
+     * 2. **站点侧关键词（dns/timeout/connect）在通用「解析」之前判** ——
+     *    「DNS 解析失败」含「解析」两个字，若让通用解析先跑，网络问题会被误报成规则问题
+     *
+     * 两条各自解决不同问题，不是互相矛盾。单测
+     * `mixedFailurePrefersRuleParse` / `dnsParseFailureIsSiteDeadNotRuleParse` 锁死。
+     *
+     * ⚠️ 第一版这两处的注释互相矛盾（一处说「先判规则」，一处说「站点必须先判」），
+     * 审核指出后已统一。
      *
      * ## 关键词来源
      * 引擎 `CheckSourceService:223` 拼的 detail 形如：
@@ -107,7 +116,14 @@ internal object SourceBuckets {
             // 那会把「规则要修」误报成「站点挂了」，是两种完全不同的处置。
             detail.contains("搜索失效") ||
                 detail.contains("发现失效") ||
-                detail.contains("目录失效") -> SourceBucket.RULE_PARSE_FAILURE
+                detail.contains("目录失效") ||
+                // 审核指出的盲区：这些也是规则/正文层失败，不是站点挂
+                detail.contains("js失效") ||
+                detail.contains("搜索正文失效") ||
+                detail.contains("发现正文失效") -> SourceBucket.RULE_PARSE_FAILURE
+
+            // 域名层失败（`checkDomain` 开启时才会出现）
+            detail.contains("域名失效") -> SourceBucket.SITE_DEAD
 
             // ---- 站点侧必须先判，否则会被下面的「解析」错杀 ----
             //

@@ -123,6 +123,44 @@ class SourceBucketsTest {
     }
 
     @Test
+    fun mixedFailurePrefersRuleParse() {
+        // 口径锁死：**规则侧关键词先判**。
+        //
+        // 为什么是规则优先而不是站点优先：
+        // 引擎的 detail 是「具体失效组名」在前、「附加说明」在后
+        // （实测：`搜索失效 | 校验失败:搜索失效 | // Error: 搜索失效`）。
+        // 组名是硬事实（哪个阶段挂了），附加说明可能是噪音。
+        // 而「DNS 解析失败」那条靠**先判 dns 关键词**解决，不靠调换整块顺序。
+        assertEquals(
+            SourceBucket.RULE_PARSE_FAILURE,
+            SourceBuckets.of("FAILED", "搜索失效 | connect timeout"),
+        )
+    }
+
+    @Test
+    fun otherEngineFailureGroupsAreMapped() {
+        // 审核指出的盲区：这些组名引擎会产出，但第一版没映射
+        assertEquals(
+            SourceBucket.RULE_PARSE_FAILURE,
+            SourceBuckets.of("FAILED", "js失效"),
+        )
+        assertEquals(
+            SourceBucket.RULE_PARSE_FAILURE,
+            SourceBuckets.of("FAILED", "搜索正文失效"),
+        )
+        assertEquals(
+            SourceBucket.SITE_DEAD,
+            SourceBuckets.of("FAILED", "域名失效"),
+        )
+    }
+
+    @Test
+    fun dnsParseFailureIsSiteDeadNotRuleParse() {
+        // 「DNS 解析失败」含「解析」—— 站点侧必须先判，否则会被错杀
+        assertEquals(SourceBucket.SITE_DEAD, SourceBuckets.of("FAILED", "DNS 解析失败"))
+    }
+
+    @Test
     fun emptyDetailIsUncheckableNotSiteDead() {
         // 引擎对 PASSED 才清空 detail；FAILED 却空 detail 是内部问题，
         // 不能猜成「站点挂了」
