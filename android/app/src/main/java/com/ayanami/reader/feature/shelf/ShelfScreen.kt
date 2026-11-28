@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.ayanami.reader.design.components.CapsuleTabRow
+import com.ayanami.reader.feature.history.HistoryScreen
 import com.ayanami.reader.design.components.LocalNavBarAutoHide
 import com.ayanami.reader.design.components.NavBarAutoHideState
 import com.ayanami.reader.design.components.StateView
@@ -98,6 +99,14 @@ internal fun ShelfScreen(
     services: HostServices,
     modifier: Modifier = Modifier,
 ) {
+    // 历史页是书架的**二级页**（Part 3 §3.4 ①：⏱ 入口），不做成 tab。
+    // 用一个本地状态而不是引入导航库 —— 一级页面只有五格，加导航框架得不偿失。
+    var showHistory by rememberSaveable { mutableStateOf(false) }
+    if (showHistory) {
+        HistoryScreen(services = services, onBack = { showHistory = false }, modifier = modifier)
+        return
+    }
+
     val repository = remember { ShelfRepository() }
     val books by repository.books.collectAsState(initial = null)
     val groups by repository.groups.collectAsState(initial = emptyList())
@@ -143,7 +152,7 @@ internal fun ShelfScreen(
     Column(modifier = modifier.fillMaxSize()) {
         ShelfTopBar(
             onSearch = { services.openLegadoActivity(LegadoClass.SEARCH) },
-            onHistory = { services.openLegadoActivity(LegadoClass.READ_RECORD) },
+            onHistory = { showHistory = true },
             onManageSources = { services.openLegadoActivity(LegadoClass.BOOK_SOURCE) },
         )
 

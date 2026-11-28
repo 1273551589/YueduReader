@@ -392,3 +392,25 @@ Legado 的 `replaceRegex` 字段不是「纯正则字段」，而是**完整的�
 - **修正**：`- 2` 改回 `- 1`，13 个测试全绿，全量 2102/0/0。
 - **变异验证（证明测试不是空壳）**：把 `- 1` 改成 `- 3` → **3 个用例失败**（`unread excludes...` / `badge label matches...` / `badge is hidden...`）。
 - **批准状态**：已修正。记录此条是为了留下「实施者自报测试结果不可信」的证据。
+
+## DEV-027 — M0-S6b 规格里的两个桥接类名写错了
+
+- **错误 1**：`io.legado.app.ui.association.ImportBookSourceActivity` **不存在**。
+  导入由 `io.legado.app.ui.association.OnLineImportActivity`
+  （`legado://import/bookSource?src={url}`）+ `ImportBookSourceDialog` 完成。
+- **错误 2**：`io.legado.app.ui.book.source.check` **包不存在**。
+  校验不是 Activity，是 `model/CheckSource.start(context, sources, sessionId)` + `CheckSourceService`。
+- **性质**：Director 写规格时的推测，未逐个 grep 确认。实施者按实际类名接，正确。
+- **教训**：规格里的类名必须 grep manifest 确认，不能凭印象写。
+- **批准状态**：已按实际实现，规格不需回改（证据里已订正）。
+
+## DEV-028 — 书源「校验」触发未做
+
+- **事实**：M0-S6b 的书源管理页只**显示**现有校验状态（全部「未校验」），
+  没有「点一下跑一遍 `CheckSource.start()`」的按钮。
+- **原因**：实施预算耗尽 + 校验是 `CheckSourceService` 的前台服务，
+  触发后要在通知栏显示进度，需要额外设计。
+- **影响**：用户暂时只能用 Legado 的调试页跑单源校验。
+- **计划**：留给 M0-S8（健康检查 + 后台巡检 + 43 源台账），那一步本来就要做
+  「批量校验 + 结果落库 + 五桶分布」。
+- **批准状态**：M0-S6b 阶段降级，**M0-S8 必须做**。

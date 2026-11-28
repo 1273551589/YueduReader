@@ -18,15 +18,9 @@ internal class SettingsModule : FeatureModule {
     override val navTab: NavTab = NavTab(icon = ModuleIcons.Person, order = 50)
 
     override val routes: List<ModuleRoute> = listOf(
+        // M0-S6b：先落地书源管理（设置页本身留给 M0-S6c）
         ModuleRoute(route = "settings/home") { services ->
-            LegadoBridgeScreen(
-                title = "我的",
-                subtitle = "设置页暂由 Legado 引擎提供，M0-S6 换成本项目的 Compose 页",
-                className = LegadoActivities.MAIN,
-                args = null,
-                services = services,
-                failureHint = "",
-            )
+            com.ayanami.reader.feature.source.SourceScreen(services = services)
         },
     )
 }
