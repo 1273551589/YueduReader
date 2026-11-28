@@ -64,6 +64,22 @@ M0-S6b 为了先落地书源管理，把 `SettingsModule` 的 `settings/home` **
 | 备份与恢复 | `io.legado.app.ui.config.ConfigActivity` | ✅ |
 | 关于 | `io.legado.app.ui.about.AboutActivity` + UI 显示「About / legado·D / Contributors / What's new」 | ✅ |
 
+### ★ 四个 `ConfigActivity` 行打开的是**四个不同子页**（审核实测快照）
+
+这是本轮最容易被漏的验收点 —— 四个 tag 都进 `ConfigActivity`，如果 tag 没生效
+就会全部落在同一页，用户的「外观」和「备份」会是一坨东西。
+
+| tag | 首屏文本（审核独立实测） | |
+|---|---|---|
+| `otherConfig`（内容、缓存与杂项） | Other settings / Language / Auto-refresh / **Start page** / User agent | 页 A |
+| `themeConfig`（外观与主题） | Theme settings / **THEME MODE** / Change icon / Immersive status bar / font scale / Theme list | 页 B |
+| `welcomeConfig`（欢迎页配置） | Launch interface style / **欢迎页显示时间** / Customize the welcome page / Background image | 页 C |
+| `backupConfig`（备份与恢复） | Backup and restore / **WebDav settings** / WebDav server address / Sub dir / Device name | 页 D |
+
+四页文本互不重叠 ⇒ `configTag` 路由真实生效。
+源码佐证：`ConfigActivity.onActivityCreated` 按 tag 分发到
+`Other/Theme/Backup/WelcomeConfigFragment`，各自 `addPreferencesFromResource(pref_config_*)`。
+
 > **第一次测「关于」时误判**：连续 `input tap` + `BACK` 节奏太快，上一页还没退出就判了。
 > 加 7 秒冷启动 + 单独验证后确认正确 —— **这才是 `AboutActivity`**。
 > 教训：自动化遍历时 `BACK` 之后要等页面真的消失，不能只看下一个 `dumpsys`。
@@ -111,10 +127,10 @@ $ git status --short android/app/src/main/java/io/legado/app/ | wc -l
 ```
 $ bash ./gradlew :app:assembleDebug          → BUILD SUCCESSFUL
 $ bash ./gradlew :app:testDebugUnitTest --rerun-tasks
-  tests=2143 failures=0 errors=0
+  tests=2144 failures=0 errors=0
 ```
 
-**2143 = M0-S6b 的 2135 + 本步新增 8**（`SettingsCatalogTest`）：
+**2144 = M0-S6b 的 2135 + 本步新增 9**（`SettingsCatalogTest`）：
 - 行数 = 8、顺序固定
 - 每个 `Bridge` 行有非空全限定类名
 - `ConfigActivity` 的行**都带 `configTag`**（漏了会打开默认页，最难查的那种 bug）
@@ -124,8 +140,12 @@ $ bash ./gradlew :app:testDebugUnitTest --rerun-tasks
 **我的代码零警告**（主源集 + 测试源集）。
 
 ### 变异测试（证明测试非空壳）
-把「备份与恢复」的 `TAG_BACKUP` 改成 `null` → **3 个测试变红**
-（`configActivityRowsCarryConfigTag` / `everyBridgeRowHasClassName` / `rowOrderIsStable` 之一）。
+把「备份与恢复」的 `TAG_BACKUP` 改成 `null` → **1 个测试变红**：
+```
+SettingsCatalogTest > configActivityRowsCarryConfigTag FAILED
+  AssertionError: 「备份与恢复」缺 configTag，会打开错误的页
+```
+（Director 初记「3 个」是按影响面估的，审核实测是 1 个 —— **按实测算**。）
 恢复后全绿。
 
 ## C8 — 偏差登记 → **PASS**
@@ -141,6 +161,7 @@ $ bash ./gradlew :app:testDebugUnitTest --rerun-tasks
 | 1 | `SettingsCatalog` 静态初始化崩（`ExceptionInInitializerError`） | `Row.Bridge` 不持 `Bundle`（JVM 单测里是 stub），只持 `configTag: String?`，`Bundle` 在 UI 层现造 |
 | 2 | `SourceScreen` 没有 `onBack`，从设置页进不去也退不出 | 用 `BackHandler`，不改 `SourceScreen` 签名（那边是 tab 场景） |
 | 3 | 引用了不存在的 `minimumInteractiveComponentSize` import | 删掉（`heightIn(min=52.dp)` 已够 48dp） |
+| 4 | **每行缺线图标**（规格 §3.4 ⑩ 要求「line icon + title + chevron」） | `Row` 加 `icon: SettingIcon` 枚举 + UI 渲染 glyp，补 `everyRowHasIcon` 测试 |
 
 **第 1 个值得记**：这是「Android 类进纯 JVM 单测」的经典坑。
 第一版测试全红，报 `NoClassDefFoundError: Could not initialize class SettingsCatalog`。

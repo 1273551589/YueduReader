@@ -1,7 +1,7 @@
 {
  "docs/parity/DEVIATIONS.md": {
-  "digit_count": 621,
-  "fingerprint": "193a6fa93e23337b",
+  "digit_count": 627,
+  "fingerprint": "7b2c48fe3412f35e",
   "tokens": {
    "arrow:不是=2205>2183": 1,
    "arrow:对账基准是=674>630": 1,
@@ -808,8 +808,8 @@
   }
  },
  "docs/parity/steps/M0-S6c-evidence.md": {
-  "digit_count": 115,
-  "fingerprint": "ba27aa1d604a609a",
+  "digit_count": 125,
+  "fingerprint": "8023d5c268e2da3b",
   "tokens": {
    "assign:FATAL=0": 5,
    "count:44条": 1,

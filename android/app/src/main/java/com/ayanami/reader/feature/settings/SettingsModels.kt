@@ -22,6 +22,9 @@ internal object SettingsCatalog {
     internal sealed interface Row {
         val title: String
 
+        /** 行首的线图标（规格 §3.4 ⑩：「line icon + title + chevron」）。 */
+        val icon: SettingIcon
+
         /**
          * 桥接到引擎的某个 Activity。
          *
@@ -32,6 +35,7 @@ internal object SettingsCatalog {
          */
         data class Bridge(
             override val title: String,
+            override val icon: SettingIcon,
             val className: String,
             val configTag: String? = null,
         ) : Row
@@ -39,12 +43,31 @@ internal object SettingsCatalog {
         /** 导航到本项目自己的 Compose 二级页。 */
         data class InApp(
             override val title: String,
+            override val icon: SettingIcon,
             val target: InAppTarget,
         ) : Row
     }
 
     /** 本项目自己的二级页。 */
     internal enum class InAppTarget { HISTORY, SOURCES }
+
+    /**
+     * 行首图标。
+     *
+     * 用枚举而不是直接塞 `ImageVector` —— 理由同 `configTag`：
+     * `ImageVector` 构建依赖 Compose 运行时，塞进数据层会让纯 JVM 单测变重。
+     * UI 层用 `when(icon)` 映射到具体图形（文字符号，零额外依赖）。
+     */
+    internal enum class SettingIcon(val glyph: String) {
+        HISTORY("⏱"),
+        SYNC("⇄"),
+        CONTENT("▤"),
+        SOURCES("❏"),
+        THEME("◐"),
+        WELCOME("✦"),
+        BACKUP("☁"),
+        ABOUT("ⓘ"),
+    }
 
     /** 一个分组（用留白分隔，不画分隔线）。 */
     internal data class Group(val rows: List<Row>)
@@ -84,28 +107,28 @@ internal object SettingsCatalog {
     val groups: List<Group> = listOf(
         Group(
             listOf(
-                Row.InApp("阅读历史", InAppTarget.HISTORY),
-                Row.Bridge("阅读记录同步", READ_RECORD_ACTIVITY),
+                Row.InApp("阅读历史", SettingIcon.HISTORY, InAppTarget.HISTORY),
+                Row.Bridge("阅读记录同步", SettingIcon.SYNC, READ_RECORD_ACTIVITY),
             ),
         ),
         Group(
             listOf(
                 // 缓存 / 下载 / 数据库 / MCP 全在 OtherConfigFragment 一页，
                 // 所以合并成一行而不是画三行指向同一处。
-                Row.Bridge("内容与缓存", CONFIG_ACTIVITY, TAG_OTHER),
+                Row.Bridge("内容、缓存与杂项", SettingIcon.CONTENT, CONFIG_ACTIVITY, TAG_OTHER),
             ),
         ),
         Group(
             listOf(
-                Row.InApp("书源与 MOD", InAppTarget.SOURCES),
-                Row.Bridge("外观与主题", CONFIG_ACTIVITY, TAG_THEME),
-                Row.Bridge("欢迎页配置", CONFIG_ACTIVITY, TAG_WELCOME),
+                Row.InApp("书源与 MOD", SettingIcon.SOURCES, InAppTarget.SOURCES),
+                Row.Bridge("外观与主题", SettingIcon.THEME, CONFIG_ACTIVITY, TAG_THEME),
+                Row.Bridge("欢迎页配置", SettingIcon.WELCOME, CONFIG_ACTIVITY, TAG_WELCOME),
             ),
         ),
         Group(
             listOf(
-                Row.Bridge("备份与恢复", CONFIG_ACTIVITY, TAG_BACKUP),
-                Row.Bridge("关于", ABOUT_ACTIVITY),
+                Row.Bridge("备份与恢复", SettingIcon.BACKUP, CONFIG_ACTIVITY, TAG_BACKUP),
+                Row.Bridge("关于", SettingIcon.ABOUT, ABOUT_ACTIVITY),
             ),
         ),
     )

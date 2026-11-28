@@ -28,7 +28,7 @@ class SettingsCatalogTest {
         assertEquals(
             listOf(
                 "阅读历史", "阅读记录同步",
-                "内容与缓存",
+                "内容、缓存与杂项",
                 "书源与 MOD", "外观与主题", "欢迎页配置",
                 "备份与恢复", "关于",
             ),
@@ -90,6 +90,20 @@ class SettingsCatalogTest {
             setOf(SettingsCatalog.InAppTarget.HISTORY, SettingsCatalog.InAppTarget.SOURCES),
             inApp.map { it.target }.toSet(),
         )
+    }
+
+    @Test
+    fun everyRowHasIcon() {
+        // 规格 §3.4 ⑩ 明确：每行是「line icon + title + chevron」。
+        // 第一版漏了图标（审核指出），这条守住它不再漏。
+        val rows = SettingsCatalog.groups.flatMap { g -> g.rows }
+        assertTrue("应该至少有 8 行", rows.size >= 8)
+        rows.forEach { row ->
+            assertTrue("「${row.title}」的图标是空的", row.icon.glyph.isNotBlank())
+        }
+        // 图标不重复（重复了用户分不清行）
+        val glyphs = rows.map { it.icon.glyph }
+        assertEquals("行图标重复：$glyphs", glyphs.size, glyphs.toSet().size)
     }
 
     @Test

@@ -55,6 +55,7 @@ internal fun SettingsScreen(
     services: HostServices,
     modifier: Modifier = Modifier,
 ) {
+    // 用枚举名做 key（`rememberSaveable` 只支持基本类型）—— 见 DEV-032 的说明。
     var page by rememberSaveable { mutableStateOf<String?>(null) }
 
     when (page) {
@@ -96,6 +97,7 @@ internal fun SettingsScreen(
                 group.rows.forEachIndexed { index, row ->
                     SettingRow(
                         title = row.title,
+                        icon = row.icon,
                         onClick = {
                             when (row) {
                                 is SettingsCatalog.Row.Bridge ->
@@ -177,7 +179,11 @@ private fun GroupCard(content: @Composable () -> Unit) {
 
 /** 一行设置：标题 + 右侧 `＞`。触摸目标 ≥ 48dp。 */
 @Composable
-private fun SettingRow(title: String, onClick: () -> Unit) {
+private fun SettingRow(
+    title: String,
+    icon: SettingsCatalog.SettingIcon,
+    onClick: () -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
@@ -186,12 +192,20 @@ private fun SettingRow(title: String, onClick: () -> Unit) {
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
+        // 规格 §3.4 ⑩：「line icon + title + chevron」
+        Text(
+            text = icon.glyph,
+            style = AppTheme.typography.cardTitle,
+            color = scheme.onSurfaceVariant,
+            modifier = Modifier.size(24.dp),
+        )
+        Spacer(Modifier.size(12.dp))
         Text(
             text = title,
             style = AppTheme.typography.cardTitle,
             color = scheme.onSurface,
+            modifier = Modifier.weight(1f),
         )
         Text(
             text = "＞",

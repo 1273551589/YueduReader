@@ -454,3 +454,18 @@ Legado 的 `replaceRegex` 字段不是「纯正则字段」，而是**完整的�
   引入 Navigation-Compose 会增加依赖与样板，收益为零。
 - **代价**：深链（`alma://` 那样的 URL 跳转）不支持；旋转屏幕时靠 `rememberSaveable` 恢复。
 - **批准状态**：可接受。M0-S9 做 MOD SDK 时若模块需要路由，再统一引入导航。
+
+## DEV-033 — 「内容、缓存与杂项」这一行的覆盖边界
+
+- **补充说明（审核要求）**：DEV-030 只说了「合并」，没说清这一行到底覆盖什么。
+- **实际包含**（`pref_config_other.xml` 的 44 个 key，审核独立核实）：
+  `bitmapCacheSize` / `imageRetainNum` / `preDownloadNum` / `cleanCache` / `clearWebViewData` /
+  `shrinkDatabase` / `mcpPort` / `webPort` / `customHosts` / `sourceEditMaxLine` /
+  `startPage` / `showDiscovery` / `language` / `userAgent` 等。
+- **不包含**：**阅读字号 / 字体 / 行距** —— 那些在
+  `MoreConfigDialog`（`R.xml.pref_config_read`），入口在**阅读器内部**，不在设置页。
+  设置页不提供这个入口。
+- **因此行名从「内容与缓存」改为「内容、缓存与杂项」** —— 原名过窄，
+  会让用户以为点进去只有缓存相关。
+- **批准状态**：可接受。若业主希望设置页也能改阅读字号，需要自己在设置页加一个入口
+  （引擎的 `MoreConfigDialog` 是 Dialog 不是 Activity），留到后续步骤。
