@@ -6,6 +6,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.SideEffect
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.ayanami.reader.modules.ModuleCatalog
 import com.ayanami.reader.modsdk.FeatureModuleRegistry
 import io.legado.app.help.config.LocalConfig
@@ -52,6 +54,48 @@ class HostActivity : AppCompatActivity() {
 
     private lateinit var services: HostServicesImpl
 
+    /**
+     * 加载并应用 `filesDir/mods/` 下的所有 MOD。
+     *
+     * **任何异常都不能拖垮启动** —— 一个坏 MOD 只影响它自己。
+     * 失败原因写日志（`ModLoader` tag），不弹窗打扰用户。
+     */
+    private fun applyModsAsync() {
+        lifecycleScope.launch {
+            runCatching {
+                withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val loader = com.ayanami.reader.mods.ModLoader(java.io.File(filesDir, "mods"))
+                    val report = loader.scan()
+                    // 注意：**不能在 isEmpty 时提前 return** ——
+                    // 用户删掉所有 MOD 目录时 report 是空的，但恰恰是这时最需要回滚。
+                    val applier = com.ayanami.reader.mods.ModApplier(this@HostActivity)
+
+                    // ★ 先回滚「已应用但目录已消失」的 MOD。
+                    //
+                    // 实测发现的缺口：用户直接删掉 `files/mods/<id>/` 后，
+                    // 之前写进 `ReadBookConfig` 的阅读背景会**一直残留** ——
+                    // 因为回滚只在显式调 `revert` 时才发生。
+                    // 这里把「目录没了」视为卸载意图，自动回滚。
+                    val presentIds = report.loaded.map { it.id }.toSet()
+                    (applier.appliedModIds() - presentIds).forEach { gone ->
+                        runCatching { applier.revert(gone) }
+                            .onSuccess { android.util.Log.i("ModLoader", "自动回滚已移除的 MOD: $gone → $it") }
+                            .onFailure { android.util.Log.e("ModLoader", "回滚 $gone 失败", it) }
+                    }
+
+                    report.loaded.forEach { mod ->
+                        runCatching { applier.apply(mod) }
+                            .onFailure { android.util.Log.e("ModLoader", "apply ${mod.id} 失败", it) }
+                    }
+                    android.util.Log.i(
+                        "ModLoader",
+                        "启动加载：ok=${report.loaded.size} failed=${report.failures.size}",
+                    )
+                }
+            }.onFailure { android.util.Log.e("ModLoader", "MOD 加载整体失败", it) }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -62,6 +106,9 @@ class HostActivity : AppCompatActivity() {
         // DEV-018：其余初始化。放在隐私门之后 —— 不能在没有授权的情况下
         // 就去列 WebDAV 目录（那会把账号信息发到网上）。
         if (privacyAccepted) {
+            // M0-S9：先应用 MOD（阅读背景要赶在阅读器打开前生效），再跑其余初始化。
+            // 放在隐私门之后 —— MOD 里可能有额外书源，不该在没授权时就读文件。
+            applyModsAsync()
             HostInitializer(this).start(lifecycleScope)
         }
 

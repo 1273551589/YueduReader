@@ -226,6 +226,10 @@ dependencies {
     coreLibraryDesugaring(libs.desugar)
     testImplementation(libs.junit)
     testImplementation(libs.mockito.core)
+    // org.json 在 Android 上是 framework 类（JVM 单测里是 stub）。
+    // 给单测加一份真实实现，否则 ModManifest / ModSlots 的测试全是 RuntimeException。
+    // 只在 testImplementation 里加，不影响 App 产物。
+    testImplementation("org.json:json:20231013")
     add(mockitoAgent.name, libs.mockito.core)
     androidTestImplementation(libs.bundles.androidTest)
     //kotlin

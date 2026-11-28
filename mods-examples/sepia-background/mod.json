@@ -1,0 +1,14 @@
+{
+  "id": "com.ayanami.mod.sepia",
+  "name": "护眼米黄",
+  "version": "1.0.0",
+  "author": "example",
+  "description": "把阅读背景换成米黄色，正文用深棕字，长时间阅读更护眼。",
+  "slots": {
+    "readingBackground": {
+      "bgStr": "#DDC090",
+      "bgStrNight": "#3E3422",
+      "textColor": "#3E3422"
+    }
+  }
+}

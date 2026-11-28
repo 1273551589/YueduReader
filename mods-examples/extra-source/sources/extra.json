@@ -1,0 +1,14 @@
+[
+  {
+    "bookSourceUrl": "https://example.mod.local/",
+    "bookSourceName": "示例书源（MOD）",
+    "bookSourceGroup": "MOD 示例",
+    "bookSourceType": 0,
+    "enabled": true,
+    "enabledExplore": false,
+    "customOrder": 0,
+    "ruleSearch": { "bookList": "class.item", "name": "tag.a@text", "author": "class.au@text", "bookUrl": "tag.a@href" },
+    "ruleToc": { "chapterList": "class.ch", "chapterName": "tag.a@text", "chapterUrl": "tag.a@href" },
+    "ruleContent": { "content": "id.content@text" }
+  }
+]

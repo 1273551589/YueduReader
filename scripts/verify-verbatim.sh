@@ -129,6 +129,10 @@ EOF
   cat > "$allowed_added" <<'EOF'
         applicationId "com.ayanami.reader"
         minSdk 26
+    // org.json 在 Android 上是 framework 类（JVM 单测里是 stub）。
+    // 给单测加一份真实实现，否则 ModManifest / ModSlots 的测试全是 RuntimeException。
+    // 只在 testImplementation 里加，不影响 App 产物。
+    testImplementation("org.json:json:20231013")
     implementation(project(path: ':core:design'))   // M0-S4 设计系统
         // M0-S4：app 本身不写 Compose；Gallery 是 :core:design 里的 Activity
     alias libs.plugins.kotlin.compose   // M0-S5：宿主是 Compose 的

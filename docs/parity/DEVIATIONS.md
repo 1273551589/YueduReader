@@ -749,3 +749,31 @@ M0-S8（书源健康检查）如果照第一版写「导入修好的书源然后
 - **额外发现**：台账写「站点不可达 0」，但 `CheckSource.checkDomain` 默认 false
   —— 该阶段**没跑**，这个 0 不是结论。
 - **批准状态**：已修正。
+
+## DEV-050 — MOD 的 `layout` / `purify` / `lexicon` / `theme` 四槽未实现
+
+- **已实现（2 槽）**：`readingBackground`（读写 `ReadBookConfig.config.bgStr` 等）、
+  `source`（`BookSourceDao.insertSources`）
+- **未实现（4 槽）**：
+  - `layout`（App 主色）：`:core:design` 的 `AccentTokens` **只有预设列表**
+    （`Arcana`/`Miku`/… 都是 `val`），**没有「当前选择」的持久化存储**。
+    要做这个槽得先加一层 `AccentStorage`，是独立工作。
+  - `purify`（净化规则）：需接 `ReplaceRuleDao` + 处理「MOD 规则与用户规则冲突」
+  - `lexicon`（分类词库）：本项目的分类器在 M1 才做，暂无对接点
+  - `theme`（阅读主题）：会与 `readStyleSelect` 的预设体系冲突，需先设计
+- **处置**：`ModSlots.notYetImplemented` 里明确列出，
+  声明了会被**跳过并记日志**，**不假装支持**。
+- **批准状态**：M0-S9 范围内可接受（规格 R-ARC-4 只要求「示例 MOD 真的能跑」，
+  两个已跑通；R-ARC-6 的完整对齐挂后续）。
+
+## DEV-051 — MOD 重复 apply 会覆盖回滚记录（已修，最隐蔽的一个）
+
+- **现象**：装 MOD → 重启 App（会再 apply 一次）→ 卸载 → **背景没回滚**。
+- **根因**：`saveRecord` 每次都 append 一条新记录。
+  第二次 apply 时读到的「当前值」已经是第一次写进去的 MOD 值，
+  于是记录变成 `previous = #FFDDC090`（MOD 值）—— **回滚到这个值等于没回滚**。
+- **证据**：`shared_prefs/mod_applied.xml` 里
+  `"previous":"{\"bgStr\":\"#FFDDC090\"...}"`（本该是 `#C2D8AA`）。
+- **修法**：同 `(modId, slot)` 已有记录时**只更新 `applied`，保留最初的 `previous`**。
+- **教训**：「记录改动前的值」这种回滚机制，**必须先判「是不是第一次改」**，
+  否则第二次就把原值覆盖掉了。所有 redo/undo 实现都有这个陷阱。

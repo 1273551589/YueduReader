@@ -1,7 +1,7 @@
 {
  "docs/parity/DEVIATIONS.md": {
-  "digit_count": 961,
-  "fingerprint": "67e2794832fabef6",
+  "digit_count": 984,
+  "fingerprint": "8707b14fc4d91c28",
   "tokens": {
    "arrow:不是=2205>2183": 1,
    "arrow:对账基准是=674>630": 1,
@@ -91,8 +91,8 @@
   }
  },
  "docs/parity/STEP-LEDGER.md": {
-  "digit_count": 1462,
-  "fingerprint": "8f82a9ad4fecc2e8",
+  "digit_count": 1474,
+  "fingerprint": "5356c65dda618f1e",
   "tokens": {
    "arrow:READABLE=4>8": 2,
    "arrow:TintHelper=58>88": 1,
@@ -1100,6 +1100,34 @@
    "sratio:43/43": 1,
    "sratio:9/0/0/20/14": 1,
    "strong5:9|0|0|20|14": 1,
+   "verdict:PASS@0": 1
+  }
+ },
+ "docs/parity/steps/M0-S9-evidence.md": {
+  "digit_count": 114,
+  "fingerprint": "4f9fbcafe70e0692",
+  "tokens": {
+   "bold:44": 2,
+   "bold:45": 1,
+   "count:44条": 1,
+   "count:5条": 1,
+   "ratio:3/6/8": 1,
+   "sratio:3/6/8": 1,
+   "verdict:FAIL@6": 1,
+   "verdict:PASS@0": 1,
+   "verdict:PASS@1": 1,
+   "verdict:PASS@2": 1,
+   "verdict:PASS@3": 1,
+   "verdict:PASS@4": 1,
+   "verdict:PASS@5": 1,
+   "verdict:PASS@7": 1
+  }
+ },
+ "docs/parity/steps/M0-S9.md": {
+  "digit_count": 106,
+  "fingerprint": "550e1eab3c6e348c",
+  "tokens": {
+   "count:44条": 1,
    "verdict:PASS@0": 1
   }
  }

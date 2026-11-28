@@ -1,0 +1,12 @@
+{
+  "id": "com.ayanami.mod.extrasource",
+  "name": "额外书源示例",
+  "version": "1.0.0",
+  "author": "example",
+  "description": "安装后会在书源列表里多出一条示例书源；卸载后该条会被移除。",
+  "slots": {
+    "source": {
+      "files": ["sources/extra.json"]
+    }
+  }
+}

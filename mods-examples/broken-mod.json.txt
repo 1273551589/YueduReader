@@ -1,0 +1,7 @@
+{
+  "id": "com.ayanami.mod.broken",
+  "name": "坏 MOD 示例",
+  "slots": {
+    "readingBackground": { "bgStr": "not-a-color" }
+  }
+}
