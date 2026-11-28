@@ -61,10 +61,14 @@ internal object ModSlots {
     /**
      * App 主色槽。
      *
-     * **本步未接**：`:core:design` 的 `AccentTokens` 只有预设列表
-     * （`Arcana` / `Miku` / …），**没有持久化存储**。
-     * 要做这个槽得先给 `AccentTokens` 加一个「当前选择」的存储层，
-     * 那是独立的一块工作。**如实登记为未做，不假装支持。**
+     * ## 第一版这里写的理由是错的（审核推翻）
+     * 曾写「`AccentTokens` 没有持久化存储」——
+     * 实际存储一直有：`io.legado.app.lib.theme.ThemeStore.accentColor(context)`
+     * 读、`ThemeStore(ctx).accentColor(int)` 写，设备上 `app_themes.xml`
+     * 的 `accent_color` 一直有真值。
+     *
+     * 真正缺的是**接线**：`HostScaffold` 的 `AppTheme {}` 没传 `seed`
+     * （已在本步补上）。所以 `layout` 槽现在**已支持**。
      */
     fun validateLayout(obj: JSONObject): ApplyResult {
         val accent = obj.optString("accent").trim()
@@ -104,7 +108,6 @@ internal object ModSlots {
 
     /** 已在枚举里声明但**本步没接**的槽 —— 明确列出，不许假装支持。 */
     val notYetImplemented = setOf(
-        ModManifest.Slot.LAYOUT,      // AccentTokens 没有持久化存储
         ModManifest.Slot.PURIFY,
         ModManifest.Slot.LEXICON,
         ModManifest.Slot.THEME,

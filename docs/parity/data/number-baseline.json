@@ -1,7 +1,7 @@
 {
  "docs/parity/DEVIATIONS.md": {
-  "digit_count": 984,
-  "fingerprint": "8707b14fc4d91c28",
+  "digit_count": 1000,
+  "fingerprint": "9e6bea01e2df830b",
   "tokens": {
    "arrow:不是=2205>2183": 1,
    "arrow:对账基准是=674>630": 1,
@@ -64,6 +64,7 @@
    "sratio:8/0/0/21/14": 1,
    "sratio:82/3986": 1,
    "sratio:9/0/0/20/14": 1,
+   "verdict:FAIL@12": 1,
    "verdict:FAIL@2": 1,
    "verdict:FAIL@3": 1,
    "verdict:FAIL@4": 1,
@@ -91,8 +92,8 @@
   }
  },
  "docs/parity/STEP-LEDGER.md": {
-  "digit_count": 1474,
-  "fingerprint": "5356c65dda618f1e",
+  "digit_count": 1480,
+  "fingerprint": "ea4eff16461c09b9",
   "tokens": {
    "arrow:READABLE=4>8": 2,
    "arrow:TintHelper=58>88": 1,
@@ -116,6 +117,7 @@
    "count:44章": 1,
    "count:5份": 2,
    "count:5条": 1,
+   "count:8条": 1,
    "count:98份": 1,
    "ratio:018/019": 1,
    "ratio:10/2/1/1": 1,
@@ -159,12 +161,13 @@
    "verdict:CONDITIONAL-PASS@41": 1,
    "verdict:CONDITIONAL-PASS@48": 1,
    "verdict:CONDITIONAL-PASS@5": 1,
-   "verdict:CONDITIONAL-PASS@57": 1,
+   "verdict:CONDITIONAL-PASS@50": 1,
+   "verdict:CONDITIONAL-PASS@59": 1,
    "verdict:CONDITIONAL-PASS@7": 1,
    "verdict:CONDITIONAL-PASS@8": 1,
    "verdict:CONDITIONAL-PASS@9": 1,
-   "verdict:DEFERRED@58": 1,
-   "verdict:DEFERRED@62": 1,
+   "verdict:DEFERRED@60": 1,
+   "verdict:DEFERRED@64": 1,
    "verdict:FAIL@10": 1,
    "verdict:FAIL@13": 1,
    "verdict:FAIL@14": 1,
@@ -182,14 +185,14 @@
    "verdict:FAIL@3": 1,
    "verdict:FAIL@34": 1,
    "verdict:FAIL@43": 1,
-   "verdict:FAIL@50": 1,
-   "verdict:FAIL@53": 1,
-   "verdict:FAIL@54": 1,
+   "verdict:FAIL@52": 1,
+   "verdict:FAIL@55": 1,
    "verdict:FAIL@56": 1,
+   "verdict:FAIL@58": 1,
    "verdict:FAIL@6": 1,
-   "verdict:FAIL@60": 1,
-   "verdict:FAIL@63": 1,
-   "verdict:FAIL@64": 1,
+   "verdict:FAIL@62": 1,
+   "verdict:FAIL@65": 1,
+   "verdict:FAIL@66": 1,
    "verdict:PASS@0": 1,
    "verdict:PASS@24": 1,
    "verdict:PASS@25": 1,
@@ -211,12 +214,13 @@
    "verdict:PASS@46": 1,
    "verdict:PASS@47": 1,
    "verdict:PASS@49": 1,
-   "verdict:PASS@52": 1,
-   "verdict:PASS@55": 1,
-   "verdict:PASS@65": 1,
-   "verdict:SPEC-DEFECT@51": 1,
-   "verdict:SPEC-DEFECT@59": 1,
-   "verdict:SPEC-DEFECT@61": 1
+   "verdict:PASS@51": 1,
+   "verdict:PASS@54": 1,
+   "verdict:PASS@57": 1,
+   "verdict:PASS@67": 1,
+   "verdict:SPEC-DEFECT@53": 1,
+   "verdict:SPEC-DEFECT@61": 1,
+   "verdict:SPEC-DEFECT@63": 1
   }
  },
  "docs/parity/dev-sfacg.md": {
@@ -1104,15 +1108,18 @@
   }
  },
  "docs/parity/steps/M0-S9-evidence.md": {
-  "digit_count": 114,
-  "fingerprint": "4f9fbcafe70e0692",
+  "digit_count": 186,
+  "fingerprint": "e0634e061319cad3",
   "tokens": {
    "bold:44": 2,
    "bold:45": 1,
+   "count:3次": 1,
    "count:44条": 1,
    "count:5条": 1,
+   "count:8条": 2,
    "ratio:3/6/8": 1,
    "sratio:3/6/8": 1,
+   "verdict:CONDITIONAL-PASS@8": 1,
    "verdict:FAIL@6": 1,
    "verdict:PASS@0": 1,
    "verdict:PASS@1": 1,
@@ -1120,7 +1127,8 @@
    "verdict:PASS@3": 1,
    "verdict:PASS@4": 1,
    "verdict:PASS@5": 1,
-   "verdict:PASS@7": 1
+   "verdict:PASS@7": 1,
+   "verdict:PASS@9": 1
   }
  },
  "docs/parity/steps/M0-S9.md": {

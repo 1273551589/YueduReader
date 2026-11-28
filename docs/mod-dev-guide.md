@@ -87,14 +87,23 @@ MOD 是一个**纯声明式的 JSON 包**，用来改阅读器/App 的外观或�
 
 **卸载时只删「本 MOD 插入的」** —— 你原本就有的同名书源不会被删。
 
-### ❌ `layout` —— App 主色（**尚未支持**）
+### ✅ `layout` —— App 主色（已支持）
 
-声明了会被**跳过**并记日志。原因：`:core:design` 的 `AccentTokens`
-目前只有预设列表，没有「当前选择」的持久化存储层。
+```json
+{ "layout": { "accent": "#39C5BB" } }
+```
+
+写入 `ThemeStore` 的 `accent_color`，`HostScaffold` 的 `AppTheme(seed=...)` 会用它。
+
+**注意**：这个接线是 M0-S9 才补上的 —— 在此之前用户选的主色一直没生效
+（`HostScaffold` 的 `AppTheme {}` 没传 `seed`）。
 
 ### ❌ `purify` / `lexicon` / `theme` —— **尚未支持**
 
-同上，声明了会被跳过。
+声明了会被**跳过**并记日志。原因：
+- `purify`：需处理「MOD 规则与用户规则冲突」
+- `lexicon`：分类器在 M1 才做，暂无对接点
+- `theme`：与 `readStyleSelect` 预设体系冲突，需先设计
 
 ## 完整示例
 
@@ -212,7 +221,7 @@ I ModLoader: 自动回滚已移除的 MOD: com.ayanami.mod.sepia → [readingBac
 ## 已知限制
 
 1. **没有 UI 管理界面** —— 只能手动放/删文件
-2. **`layout` / `purify` / `lexicon` / `theme` 四个槽未实现** —— 声明了会被跳过
+2. **`purify` / `lexicon` / `theme` 三个槽未实现** —— 声明了会被跳过
 3. **不能执行代码** —— 这是设计选择（GPL 项目的法律与安全考虑）
 4. **没有版本兼容检查** —— 老 MOD 装了新槽会被静默跳过
 5. **不支持热更新** —— 改完要重启 App

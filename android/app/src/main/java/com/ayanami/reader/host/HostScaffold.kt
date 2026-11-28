@@ -91,7 +91,12 @@ fun HostScaffold(
     // 切 tab 必须把底栏放回来：新页面一进来就看不到底栏是很糟的第一印象。
     LaunchedEffect(selectedRoute) { navAutoHide.expand() }
 
-    AppTheme {
+    // ★ 主色 seed 必须传进来：`HostServicesImpl.currentSettings()` 早就在读
+    // `ThemeStore.accentColor` 并算出 `accentSeed`，但这里一直是 `AppTheme {}`（无参）
+    // —— 于是用户选的主色从来没生效过（M0-S5 遗留缺口，M0-S9 审核发现）。
+    // 接上之后 MOD 的 `layout` 槽才有落地位置。
+    val settings = services.currentSettings
+    AppTheme(seed = settings.accentSeed) {
         // 底栏形态：内容留出底部空间（胶囊是悬浮的）。
         // Rail 形态：内容留出**左侧**空间 —— 否则 80dp 宽的 rail 会把标题和按钮整个盖住
         // （M0-S5 审核实测发现的真缺陷：宽屏下「重新打开」按钮点不到）。

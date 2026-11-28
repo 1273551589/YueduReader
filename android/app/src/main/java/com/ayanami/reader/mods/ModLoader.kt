@@ -104,6 +104,7 @@ internal class ModLoader(private val modsRoot: File) {
             val result = when (slot) {
                 ModManifest.Slot.READING_BACKGROUND -> ModSlots.validateReadingBackground(obj)
                 ModManifest.Slot.SOURCE -> ModSlots.validateSource(obj)
+                ModManifest.Slot.LAYOUT -> ModSlots.validateLayout(obj)
                 else -> ModSlots.ApplyResult.Reject("没有对应的校验器")
             }
             when (result) {

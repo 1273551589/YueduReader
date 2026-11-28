@@ -57,6 +57,7 @@ internal class ModApplier(private val context: Context) {
                 when (slot) {
                     ModManifest.Slot.READING_BACKGROUND -> applyReadingBackground(mod, obj)
                     ModManifest.Slot.SOURCE -> applySource(mod, obj)
+                    ModManifest.Slot.LAYOUT -> applyLayout(mod, obj)
                     else -> false
                 }
             }.getOrElse { e ->
@@ -107,6 +108,32 @@ internal class ModApplier(private val context: Context) {
         )
 
         saveRecord(mod.id, "readingBackground", prevJson.toString(), appliedJson.toString())
+        return true
+    }
+
+    // ---------- layout ----------
+
+    /**
+     * App 主色槽。
+     *
+     * ## 为什么现在能做了
+     * 第一版写「`AccentTokens` 没有持久化存储」——**那是错的**（审核指出）。
+     * 存储一直有：`io.legado.app.lib.theme.ThemeStore.accentColor(context)` 读、
+     * 实例方法 `accentColor(int)` 写；设备上 `shared_prefs/app_themes.xml`
+     * 的 `accent_color` 一直有真值。
+     *
+     * 真正缺的是**接线**：`HostScaffold` 里的 `AppTheme {}` 一直没传 `seed`。
+     * 那条已在 M0-S9 补上，所以这个槽现在能落地。
+     */
+    private fun applyLayout(mod: ModManifest.Mod, obj: JSONObject): Boolean {
+        val result = ModSlots.validateLayout(obj) as? ModSlots.ApplyResult.Ok ?: return false
+        val hex = result.payload["accent"] as String
+        val argb = runCatching { android.graphics.Color.parseColor(hex) }.getOrNull() ?: return false
+
+        val prev = io.legado.app.lib.theme.ThemeStore.accentColor(context)
+        io.legado.app.lib.theme.ThemeStore.editTheme(context).accentColor(argb).apply()
+
+        saveRecord(mod.id, "layout", prev.toString(), argb.toString())
         return true
     }
 
@@ -176,6 +203,7 @@ internal class ModApplier(private val context: Context) {
                 when (rec.slot) {
                     "readingBackground" -> revertReadingBackground(rec)
                     "source" -> revertSource(rec)
+                    "layout" -> revertLayout(rec)
                     else -> false
                 }
             }.getOrElse { e ->
@@ -204,6 +232,12 @@ internal class ModApplier(private val context: Context) {
             io.legado.app.constant.EventBus.UP_CONFIG,
             ArrayList(ConfigChannelsOf.theme()),
         )
+        return true
+    }
+
+    private fun revertLayout(rec: AppliedRecord): Boolean {
+        val prev = rec.previous?.toIntOrNull() ?: return false
+        io.legado.app.lib.theme.ThemeStore.editTheme(context).accentColor(prev).apply()
         return true
     }
 
@@ -241,30 +275,15 @@ internal class ModApplier(private val context: Context) {
         preexisting: List<String> = emptyList(),
     ) {
         val existing = prefs.getString(prefKey(modId), null)?.let { JSONArray(it) } ?: JSONArray()
-
-        // 同槽已有记录 → 保留原 previous，只把 inserted 并集、applied 更新
-        for (i in 0 until existing.length()) {
-            val old = existing.optJSONObject(i) ?: continue
-            if (old.optString("slot") != slot) continue
-            val oldInserted = old.optJSONArray("inserted")?.let { a ->
-                (0 until a.length()).map { a.optString(it) }
-            } ?: emptyList()
-            old.put("applied", applied)
-            old.put("inserted", JSONArray((oldInserted + inserted).distinct()))
-            prefs.edit().putString(prefKey(modId), existing.toString()).apply()
-            return
+        val merged = ModRecords.merge(existing, slot, previous, applied, inserted)
+        // preexisting 单独维护（合并时不覆盖，避免 URL 集合变化时失真）
+        for (i in 0 until merged.length()) {
+            val o = merged.optJSONObject(i) ?: continue
+            if (o.optString("slot") == slot && !o.has("preexisting")) {
+                o.put("preexisting", JSONArray(preexisting))
+            }
         }
-
-        val rec = JSONObject().apply {
-            put("modId", modId)
-            put("slot", slot)
-            put("previous", previous ?: JSONObject.NULL)
-            put("applied", applied)
-            put("inserted", JSONArray(inserted))
-            put("preexisting", JSONArray(preexisting))
-        }
-        existing.put(rec)
-        prefs.edit().putString(prefKey(modId), existing.toString()).apply()
+        prefs.edit().putString(prefKey(modId), merged.toString()).apply()
     }
 
     private fun recordsOf(modId: String): List<AppliedRecord> {

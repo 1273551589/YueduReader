@@ -212,13 +212,16 @@ class ModManifestTest {
 
     @Test
     fun notYetImplementedSlotsAreExplicit() {
-        // 明确列出没接的槽，不许假装支持
-        assertTrue(ModManifest.Slot.LAYOUT in ModSlots.notYetImplemented)
+        // 明确列出没接的槽，不许假装支持。
+        // M0-S9 后续把 LAYOUT 实现后，它从集合里移除了 ——
+        // 这条断言原本红过一次（测试在守护「不假装支持」这件事）。
         assertTrue(ModManifest.Slot.PURIFY in ModSlots.notYetImplemented)
         assertTrue(ModManifest.Slot.LEXICON in ModSlots.notYetImplemented)
         assertTrue(ModManifest.Slot.THEME in ModSlots.notYetImplemented)
-        // 已接的两个不能在里面
+
+        // 已接的三个**不能**在里面
         assertTrue(ModManifest.Slot.READING_BACKGROUND !in ModSlots.notYetImplemented)
         assertTrue(ModManifest.Slot.SOURCE !in ModSlots.notYetImplemented)
+        assertTrue("layout 已实现，不该再算未接", ModManifest.Slot.LAYOUT !in ModSlots.notYetImplemented)
     }
 }
