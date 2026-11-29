@@ -46,3 +46,4 @@ __pycache__/
 # M0 正式签名：密码不能进仓库
 keystore/keystore.properties
 keystore/*.jks
+dist/*.idsig
