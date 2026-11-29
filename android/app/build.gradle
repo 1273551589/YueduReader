@@ -21,7 +21,8 @@ static def releaseTime() {
 }
 
 def name = "legado"
-def version = "3." + releaseTime()
+def appVersion = "1.0.0-alpha.4"
+def version = appVersion + "-" + releaseTime()
 def versionCodeValue = 30000
 // M0-S10 修正：原实现以 upstream 的 base commit 为基准，
 // 但本仓库是**重新初始化**的（该 commit 不在历史里），

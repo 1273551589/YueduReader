@@ -136,6 +136,7 @@ check_whitelist() {
 // Preserve the published code at this point, then ignore GitHub wrapper merge commits.
 def versionCodeBaseCommit = '9639f027fbc8cfdf57ce136a9e0c98829a235aef'
 def versionCodeAtBase = 37540
+def version = "3." + releaseTime()
         commandLine 'git', 'rev-list', "${versionCodeBaseCommit}..HEAD", '--count', '--no-merges'
         applicationId "com.legado.app"
         minSdk 23
@@ -163,6 +164,8 @@ EOF
 // 改为「本仓库首个提交起按 commit 数递增」，从 1 开始。
 // 起始值 100 留出空间，避免与历史 debug 包的 versionCode 撞车。
 def versionCodeAtBase = 100
+def appVersion = "1.0.0-alpha.4"
+def version = appVersion + "-" + releaseTime()
         // 本仓库全部 commit（去掉 --no-merges 依赖的 base，直接数 HEAD）
         commandLine 'git', 'rev-list', 'HEAD', '--count', '--no-merges'
         applicationId "com.ayanami.reader"

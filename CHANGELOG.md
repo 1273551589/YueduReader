@@ -4,6 +4,55 @@
 
 > 每个版本的详细说明见 [releases/](releases/)，或 GitHub Releases 页面。
 
+## [1.0.0-alpha.4] - 2026-11-30
+
+Module 3（Pixiv 框架）+ Module 4（下载/导出/备份/编辑器）完成。
+
+### 新增
+
+**Pixiv（框架完整，数据源受阻）**
+- 33 个榜单枚举（从模板 `views/Rank/index.vue` 的 `getRankMenus()` 逐条照抄）
+- API 客户端 + 图片代理重写（`i.pximg.net` → `i.pixiv.re`）
+- WebView 中转（过 Cloudflare 挑战的方案，保留备用）
+- 节点配置 UI —— 用户可填自建 hibiki 兼容代理
+- **R18 三道闸**：枚举层标记 / 请求层不发 / UI 层开关
+
+**下载 / 导出**
+- 书架长按菜单：下载全部章节 / 导出 TXT / 导出 EPUB
+- 复用引擎的 `CacheBookService` / `ExportBookService`（带前台通知、续传、跳过已缓存）
+
+**本地导入**
+- 书架顶部菜单「导入本地书」→ SAF 文件选择器
+
+**备份 / 书源编辑器**
+- 「备份与恢复」→ 引擎的 WebDAV 配置页（地址 / 账号 / 密码 / 子目录 / 设备名 / 保留份数）
+- 书源页点击源 → 五阶段调试器（搜索 / 发现 / 详情 / 目录 / 正文）
+- 书源菜单 → 编辑 / 调试
+
+### 修复
+
+**DEV-001：Android 14+ 前台服务被杀（改了引擎，唯一一处）**
+- 7 处 `startForeground(id, notification)` → 补第三个参数 `foregroundServiceType`
+- 不修则下载 / 导出 / 朗读 / TTS / 视频 / Web 服务**全部不可用**
+  （服务 2 秒后被系统 `Stop FGS timeout` 杀掉）
+- `targetSdk 36` + manifest 里 type 和权限都有，纯粹是代码没传第三个参数
+- 白名单精确到 7 个文件，其它 2815 个引擎文件仍逐字一致
+
+### 已知限制
+
+- **Pixiv 拿不到任何内容**：所有免登录通道被 Cloudflare 拦（实测 403），
+  pixiv 官方 2024-2025 收紧了免登录 API。要恢复需自建代理或 OAuth 登录。
+- **下载功能仍有问题**：修了 `foregroundServiceType` 后，
+  模拟器上仍报 `does not have any types` + `Stop FGS timeout`。
+  已确认 `POST_NOTIFICATIONS` 权限是第一道关卡（未授权时服务永远不进前台），
+  授权后代码路径通了但系统仍拒绝。**未经端到端验证。**
+- **「最近更新」「字数」排序无数据源**：51 条源里 0 条定义 `updateTime`，
+  8 条定义 `wordCount` 但实测命中率 0%
+- **书城可用源只有 18/51**（35%），其余站点失效
+- 导出 / 备份未做端到端验证（无真实书源与网络存储）
+
+---
+
 ## [1.0.0-alpha.2] - 2026-11-29
 
 Module 1（书城）完成。这一版把「书城」从占位页做成了**可用的按源浏览 + 搜索**。
