@@ -1,0 +1,12 @@
+{
+  "id": "example-midnight-theme",
+  "name": "午夜蓝主题",
+  "version": "1.0.0",
+  "author": "YueduReader 示例",
+  "description": "把 App 主色换成午夜蓝。演示 theme 槽：MOD 可以改 App 的强调色。",
+  "slots": {
+    "theme": {
+      "light": "#FF1A237E"
+    }
+  }
+}

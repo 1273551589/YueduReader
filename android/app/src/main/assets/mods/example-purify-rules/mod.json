@@ -1,0 +1,16 @@
+{
+  "id": "example-purify-rules",
+  "name": "正文净化规则",
+  "version": "1.0.0",
+  "author": "YueduReader 示例",
+  "description": "去掉正文里的广告尾巴和网址。演示 purify 槽：正则会先试编译，坏的会被拒绝。",
+  "slots": {
+    "purify": {
+      "rules": [
+        { "name": "去广告尾巴", "pattern": "本章未完[，,]?\\s*请(收藏|记住|点击).{0,40}", "replacement": "" },
+        { "name": "去网址", "pattern": "https?://\\S+", "replacement": "" },
+        { "name": "去连续空行", "pattern": "\\n{3,}", "replacement": "\n\n" }
+      ]
+    }
+  }
+}

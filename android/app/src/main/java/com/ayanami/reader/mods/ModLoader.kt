@@ -105,7 +105,13 @@ internal class ModLoader(private val modsRoot: File) {
                 ModManifest.Slot.READING_BACKGROUND -> ModSlots.validateReadingBackground(obj)
                 ModManifest.Slot.SOURCE -> ModSlots.validateSource(obj)
                 ModManifest.Slot.LAYOUT -> ModSlots.validateLayout(obj)
-                else -> ModSlots.ApplyResult.Reject("没有对应的校验器")
+                ModManifest.Slot.THEME -> ModSlots.validateTheme(obj)
+                ModManifest.Slot.PURIFY -> ModSlots.validatePurify(obj)
+                ModManifest.Slot.LEXICON -> ModSlots.validateLexicon(
+                    obj,
+                    // 书店的主分类 id —— lexicon 只能往已知分类里加词
+                    com.ayanami.reader.feature.store.StoreLexicon.MAIN_ORDER.toSet(),
+                )
             }
             when (result) {
                 is ModSlots.ApplyResult.Ok -> ok[slot] = obj

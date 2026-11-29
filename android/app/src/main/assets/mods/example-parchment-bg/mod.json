@@ -1,0 +1,14 @@
+{
+  "id": "example-parchment-bg",
+  "name": "羊皮纸阅读背景",
+  "version": "1.0.0",
+  "author": "YueduReader 示例",
+  "description": "阅读器背景换成暖黄羊皮纸色，文字用深褐。演示 readingBackground 槽。",
+  "slots": {
+    "readingBackground": {
+      "bgStr": "#FFF5E6C8",
+      "bgStrNight": "#FF2B2620",
+      "textColor": "#FF3E2723"
+    }
+  }
+}

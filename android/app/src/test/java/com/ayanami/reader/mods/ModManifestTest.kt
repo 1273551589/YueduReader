@@ -211,17 +211,22 @@ class ModManifestTest {
     // ---------- 未接的槽 ----------
 
     @Test
-    fun notYetImplementedSlotsAreExplicit() {
-        // 明确列出没接的槽，不许假装支持。
-        // M0-S9 后续把 LAYOUT 实现后，它从集合里移除了 ——
-        // 这条断言原本红过一次（测试在守护「不假装支持」这件事）。
-        assertTrue(ModManifest.Slot.PURIFY in ModSlots.notYetImplemented)
-        assertTrue(ModManifest.Slot.LEXICON in ModSlots.notYetImplemented)
-        assertTrue(ModManifest.Slot.THEME in ModSlots.notYetImplemented)
+    fun allSlotsAreImplemented() {
+        // 这个测试守护的是「不假装支持」：
+        // 一个槽要么**有校验器**（真支持），要么**在 notYetImplemented 里**（明确声明未支持）。
+        // 不能出现「声明了但既没校验器也不在名单里」——那是静默失败。
+        //
+        // M2-S3 之后六个槽全部实现，所以集合为空。
+        // 这条断言原本红过两次（M0-S9 实现 LAYOUT 时、M2-S3 实现三个新槽时），
+        // 每次都是「测试逼着我更新状态说明」，这正是它的价值。
+        assertTrue(
+            "六个槽都实现了，notYetImplemented 应为空",
+            ModSlots.notYetImplemented.isEmpty(),
+        )
 
-        // 已接的三个**不能**在里面
-        assertTrue(ModManifest.Slot.READING_BACKGROUND !in ModSlots.notYetImplemented)
-        assertTrue(ModManifest.Slot.SOURCE !in ModSlots.notYetImplemented)
-        assertTrue("layout 已实现，不该再算未接", ModManifest.Slot.LAYOUT !in ModSlots.notYetImplemented)
+        // 每个槽都**不能**在未实现名单里（反向确认没有漏删）
+        ModManifest.Slot.entries.forEach { slot ->
+            assertTrue("$slot 已实现，不该在未实现名单里", slot !in ModSlots.notYetImplemented)
+        }
     }
 }

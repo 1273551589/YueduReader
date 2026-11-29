@@ -17,9 +17,10 @@ class SettingsCatalogTest {
 
     @Test
     fun hasExpectedRowCount() {
-        // 8 行：阅读历史 / 阅读记录同步 / 内容与缓存 / 书源与 MOD /
-        //      外观与主题 / 欢迎页配置 / 备份与恢复 / 关于
-        assertEquals(8, SettingsCatalog.allTitles.size)
+        // 9 行（M2-S4 加了「MOD 管理」）：
+        // 阅读历史 / 阅读记录同步 / 内容与缓存 / 书源与 MOD / MOD 管理 /
+        // 外观与主题 / 欢迎页配置 / 备份与恢复 / 关于
+        assertEquals(9, SettingsCatalog.allTitles.size)
     }
 
     @Test
@@ -29,7 +30,7 @@ class SettingsCatalogTest {
             listOf(
                 "阅读历史", "阅读记录同步",
                 "内容、缓存与杂项",
-                "书源与 MOD", "外观与主题", "欢迎页配置",
+                "书源与 MOD", "MOD 管理", "外观与主题", "欢迎页配置",
                 "备份与恢复", "关于",
             ),
             SettingsCatalog.allTitles,
@@ -85,9 +86,13 @@ class SettingsCatalogTest {
     fun inAppRowsPointToKnownTargets() {
         val inApp = SettingsCatalog.groups.flatMap { g -> g.rows }
             .filterIsInstance<SettingsCatalog.Row.InApp>()
-        assertEquals("自有二级页应有两行：阅读历史 / 书源与 MOD", 2, inApp.size)
+        assertEquals("自有二级页应有三行：阅读历史 / 书源与 MOD / MOD 管理", 3, inApp.size)
         assertEquals(
-            setOf(SettingsCatalog.InAppTarget.HISTORY, SettingsCatalog.InAppTarget.SOURCES),
+            setOf(
+                SettingsCatalog.InAppTarget.HISTORY,
+                SettingsCatalog.InAppTarget.SOURCES,
+                SettingsCatalog.InAppTarget.MODS,
+            ),
             inApp.map { it.target }.toSet(),
         )
     }

@@ -58,7 +58,9 @@ internal class ModApplier(private val context: Context) {
                     ModManifest.Slot.READING_BACKGROUND -> applyReadingBackground(mod, obj)
                     ModManifest.Slot.SOURCE -> applySource(mod, obj)
                     ModManifest.Slot.LAYOUT -> applyLayout(mod, obj)
-                    else -> false
+                    ModManifest.Slot.THEME -> applyTheme(mod, obj)
+                    ModManifest.Slot.LEXICON -> applyLexicon(mod, obj)
+                    ModManifest.Slot.PURIFY -> applyPurify(mod, obj)
                 }
             }.getOrElse { e ->
                 Log.e(TAG, "应用槽 ${slot.key} 失败：${e.message}", e)
@@ -204,6 +206,9 @@ internal class ModApplier(private val context: Context) {
                     "readingBackground" -> revertReadingBackground(rec)
                     "source" -> revertSource(rec)
                     "layout" -> revertLayout(rec)
+                    "theme" -> revertTheme(rec)
+                    "lexicon" -> revertLexicon(rec)
+                    "purify" -> revertPurify(rec)
                     else -> false
                 }
             }.getOrElse { e ->
@@ -215,6 +220,77 @@ internal class ModApplier(private val context: Context) {
         prefs.edit().remove(prefKey(modId)).apply()
         Log.i(TAG, "revert $modId: ${reverted.ifEmpty { "无" }}")
         return reverted
+    }
+
+    /**
+     * 回滚主题色。
+     *
+     * previous 形如 `{"key":"light","accentColor":-15660836}`。
+     */
+    private fun revertTheme(rec: AppliedRecord): Boolean {
+        val prev = JSONObject(rec.previous ?: return false)
+        if (!prev.has("accentColor")) return false
+        val color = prev.optInt("accentColor")
+        return runCatching {
+            io.legado.app.lib.theme.ThemeStore.editTheme(context)
+                .accentColor(color)
+                .apply()
+            io.legado.app.lib.theme.ThemeStore.markChanged(context)
+            io.legado.app.utils.postEvent(
+                io.legado.app.constant.EventBus.UP_CONFIG,
+                ArrayList(ConfigChannelsOf.theme()),
+            )
+            true
+        }.getOrDefault(false)
+    }
+
+    /**
+     * 回滚词典。
+     *
+     * previous 存的是**MOD 应用前的整份文件文本**。
+     * 空串 = 原来没有这个文件（说明用的是 assets 里的原始词典）→ 删掉覆盖文件即可。
+     */
+    private fun revertLexicon(rec: AppliedRecord): Boolean {
+        val prev = rec.previous ?: return false
+        val target = File(File(context.filesDir, "store"), "category-lexicon.json")
+        return runCatching {
+            if (prev.isEmpty()) {
+                target.delete()
+            } else {
+                target.parentFile?.mkdirs()
+                target.writeText(prev)
+            }
+            true
+        }.getOrElse { e ->
+            Log.e(TAG, "回滚 lexicon 失败：${e.message}", e)
+            false
+        }
+    }
+
+    /**
+     * 回滚净化规则。
+     *
+     * previous 形如 `{"existed":true,"text":"..."}`。
+     * - `existed=false` → 原来没文件，删掉
+     * - `existed=true` → 写回原文本
+     */
+    private fun revertPurify(rec: AppliedRecord): Boolean {
+        val prev = JSONObject(rec.previous ?: return false)
+        val existed = prev.optBoolean("existed", false)
+        val text = prev.optString("text", "")
+        val target = File(File(context.filesDir, "store"), "purify-rules.json")
+        return runCatching {
+            if (!existed) {
+                target.delete()
+            } else {
+                target.parentFile?.mkdirs()
+                target.writeText(text)
+            }
+            true
+        }.getOrElse { e ->
+            Log.e(TAG, "回滚 purify 失败：${e.message}", e)
+            false
+        }
     }
 
     private fun revertReadingBackground(rec: AppliedRecord): Boolean {
@@ -304,6 +380,184 @@ internal class ModApplier(private val context: Context) {
                     (0 until a.length()).map { a.optString(it) }
                 } ?: emptyList(),
             )
+        }
+    }
+
+    // ---------- theme（App 主色） ----------
+
+    /**
+     * 主题槽：改 App 的**当前**主题主色。
+     *
+     * ## 为什么只改当前主题，不改 4 个
+     * 引擎的 `ThemeStore` 把每个主题的 accentColor 存在
+     * `SharedPreferences` 里，key 带 `theme_tag` 前缀（`ThemeStore.editTheme(ctx)`
+     * 每次都会读当前 tag）。要改别的主题必须**先切主题**再写 ——
+     * 那会让用户看到屏幕闪一下换个主题再闪回来。
+     *
+     * 而 MOD 说「改主题色」时，用户期望的是「我现在看到的这个颜色变了」。
+     * 所以只改当前生效的那个。**这个偏离记在这里，不假装支持 4 个。**
+     *
+     * ## 回滚
+     * 存改之前的 `accentColor`（Int）成 JSON，回滚时写回。
+     */
+    private fun applyTheme(mod: ModManifest.Mod, obj: JSONObject): Boolean {
+        val result = ModSlots.validateTheme(obj) as? ModSlots.ApplyResult.Ok ?: return false
+
+        // 优先用 light，其次 dark，再其次任一（MOD 只写了一个就用那个）
+        val (key, hex) = listOf("light", "dark", "night", "eink")
+            .mapNotNull { k -> (result.payload[k] as? String)?.let { k to it } }
+            .firstOrNull() ?: return false
+
+        val prevColor = io.legado.app.lib.theme.ThemeStore.accentColor(context)
+        val newColor = runCatching { android.graphics.Color.parseColor(hex) }.getOrNull() ?: return false
+        if (newColor == prevColor) {
+            Log.d(TAG, "theme 颜色未变，跳过写")
+        }
+
+        runCatching {
+            io.legado.app.lib.theme.ThemeStore.editTheme(context)
+                .accentColor(newColor)
+                .apply()
+            io.legado.app.lib.theme.ThemeStore.markChanged(context)
+        }.onFailure { return false }
+
+        io.legado.app.utils.postEvent(
+            io.legado.app.constant.EventBus.UP_CONFIG,
+            ArrayList(ConfigChannelsOf.theme()),
+        )
+
+        saveRecord(
+            mod.id, "theme",
+            JSONObject().put("key", key).put("accentColor", prevColor).toString(),
+            JSONObject().put("key", key).put("accentColor", newColor).toString(),
+        )
+        return true
+    }
+
+    // ---------- lexicon（分类词典覆盖） ----------
+
+    /**
+     * 词典槽：把 MOD 的关键词合并进书店词典。
+     *
+     * ## 存到哪
+     * `filesDir/store/category-lexicon.json` —— `StoreLexicon` 读取时
+     * **优先读这个位置**（已实现），assets 只做兜底。
+     *
+     * ## 回滚
+     * 把 MOD 加之前的那份文件**整份备份**到 `previous` 字段。
+     * 回滚时整份写回。比逐词删除可靠 —— 逐词删要处理「这个词本来就有」的情况。
+     */
+    private fun applyLexicon(mod: ModManifest.Mod, obj: JSONObject): Boolean {
+        val knownIds = com.ayanami.reader.feature.store.StoreLexicon.MAIN_ORDER.toSet()
+        val result = ModSlots.validateLexicon(obj, knownIds) as? ModSlots.ApplyResult.Ok ?: return false
+
+        val dir = File(File(context.filesDir, "store"), "")
+        dir.mkdirs()
+        val target = File(dir, "category-lexicon.json")
+
+        // 备份原文件（没有则记 null）
+        val prevText = if (target.exists()) runCatching { target.readText() }.getOrNull() else null
+
+        val mode = result.payload["mode"] as String
+        @Suppress("UNCHECKED_CAST")
+        val additions = result.payload["categories"] as Map<String, List<String>>
+
+        val base = runCatching {
+            val text = prevText ?: context.assets.open("store/category-lexicon.json")
+                .bufferedReader().use { it.readText() }
+            JSONObject(text)
+        }.getOrNull() ?: return false
+
+        val cats = base.optJSONArray("mainCategories") ?: return false
+        for (i in 0 until cats.length()) {
+            val cat = cats.optJSONObject(i) ?: continue
+            val id = cat.optString("id")
+            val extra = additions[id] ?: continue
+            val arr = if (mode == "replace") JSONArray() else (cat.optJSONArray("keywords") ?: JSONArray())
+            val existing = (0 until arr.length()).map { arr.optString(it) }.toMutableSet()
+            extra.forEach { if (existing.add(it)) arr.put(it) }
+            cat.put("keywords", arr)
+        }
+
+        return runCatching {
+            target.writeText(base.toString())
+            // 回滚数据：存原文件全文（没有则为空串），回滚时整份写回。
+            // 比逐词删除可靠 —— 逐词删要处理「这个词本来就有」的情况。
+            saveRecord(
+                modId = mod.id,
+                slot = "lexicon",
+                previous = prevText ?: "",
+                applied = JSONObject()
+                    .put("mode", mode)
+                    .put("categories", JSONObject(additions.mapValues { it.value }))
+                    .toString(),
+            )
+            true
+        }.getOrElse { e ->
+            Log.e(TAG, "lexicon 落盘失败：${e.message}", e)
+            // 落盘失败要把原文件还原
+            runCatching {
+                if (prevText != null) target.writeText(prevText) else target.delete()
+            }
+            false
+        }
+    }
+
+    // ---------- purify（正文替换规则） ----------
+
+    /**
+     * 净化槽：把 MOD 的正则规则写进书店配置。
+     *
+     * ## 存到哪
+     * `filesDir/store/purify-rules.json` —— 独立文件，不碰引擎的
+     * `ReplaceRule` 表。理由：引擎的 replace 规则是用户手工维护的，
+     * MOD 卸载时应该只删自己加的那几条，混在用户规则里就分不清了。
+     *
+     * ## 回滚
+     * 整份文件备份（同 lexicon）。
+     */
+    private fun applyPurify(mod: ModManifest.Mod, obj: JSONObject): Boolean {
+        val result = ModSlots.validatePurify(obj) as? ModSlots.ApplyResult.Ok ?: return false
+
+        val dir = File(File(context.filesDir, "store"), "")
+        dir.mkdirs()
+        val target = File(dir, "purify-rules.json")
+        val prevText = if (target.exists()) runCatching { target.readText() }.getOrNull() else null
+
+        @Suppress("UNCHECKED_CAST")
+        val rules = result.payload["rules"] as List<Map<String, String>>
+
+        val root = runCatching {
+            JSONObject(prevText ?: "{}")
+        }.getOrElse { JSONObject() }
+        // 按 modId 分组，便于卸载时只删自己的
+        val byMod = root.optJSONObject("byMod") ?: JSONObject().also { root.put("byMod", it) }
+
+        val arr = JSONArray()
+        rules.forEach { r ->
+            arr.put(
+                JSONObject().apply {
+                    put("name", r["name"])
+                    put("pattern", r["pattern"])
+                    put("replacement", r["replacement"])
+                },
+            )
+        }
+        byMod.put(mod.id, arr)
+
+        return runCatching {
+            target.writeText(root.toString())
+            // 回滚数据存「MOD 加之前是不是已有这个文件 + 内容」
+            saveRecord(
+                mod.id, "purify",
+                JSONObject().put("existed", prevText != null).put("text", prevText ?: "").toString(),
+                JSONObject().put("count", rules.size).toString(),
+            )
+            true
+        }.getOrElse { e ->
+            Log.e(TAG, "purify 落盘失败：${e.message}", e)
+            runCatching { if (prevText != null) target.writeText(prevText) else target.delete() }
+            false
         }
     }
 

@@ -55,6 +55,55 @@ class HostActivity : AppCompatActivity() {
     private lateinit var services: HostServicesImpl
 
     /**
+     * 首次安装时把 assets 里的示例 MOD 复制到 `filesDir/mods/`。
+     *
+     * ## 为什么要复制到 filesDir
+     * assets 是只读的，而 MOD 的语义是「用户的、可增删的文件」。
+     * Mod Studio 的卸载要能真删掉目录 —— assets 删不了。
+     *
+     * ## 为什么只复制一次
+     * 用版本号做标记（`seed_version`）。用户删掉示例 MOD 后重启，
+     * 不该又被塞回来 —— 那等于「删不掉」。
+     * 升级 App 时版本号变化才重新播种。
+     *
+     * ## 不覆盖已有目录
+     * 用户可能改过示例 MOD 的 mod.json。已有同名目录就跳过。
+     */
+    private fun seedExampleModsIfNeeded() {
+        val prefs = getSharedPreferences("mod_seed", MODE_PRIVATE)
+        val seededVersion = prefs.getInt("seed_version", 0)
+        val currentVersion = io.legado.app.BuildConfig.VERSION_CODE
+        if (seededVersion == currentVersion) return
+
+        val target = java.io.File(filesDir, "mods").apply { mkdirs() }
+        val names = runCatching { assets.list("mods")?.toList() ?: emptyList() }
+            .getOrDefault(emptyList())
+
+        var copied = 0
+        names.forEach { dirName ->
+            val dest = java.io.File(target, dirName)
+            if (dest.exists()) return@forEach   // 用户已有的不动
+            runCatching {
+                val files = assets.list("mods/$dirName") ?: emptyArray()
+                dest.mkdirs()
+                files.forEach { fileName ->
+                    assets.open("mods/$dirName/$fileName").use { input ->
+                        java.io.File(dest, fileName).outputStream().use { output ->
+                            input.copyTo(output)
+                        }
+                    }
+                }
+                copied++
+            }.onFailure {
+                android.util.Log.w("ModLoader", "播种 $dirName 失败：${it.message}")
+                dest.deleteRecursively()
+            }
+        }
+        prefs.edit().putInt("seed_version", currentVersion).apply()
+        android.util.Log.i("ModLoader", "示例 MOD 播种完成：复制 $copied 个")
+    }
+
+    /**
      * 加载并应用 `filesDir/mods/` 下的所有 MOD。
      *
      * **任何异常都不能拖垮启动** —— 一个坏 MOD 只影响它自己。
@@ -64,6 +113,7 @@ class HostActivity : AppCompatActivity() {
         lifecycleScope.launch {
             runCatching {
                 withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    seedExampleModsIfNeeded()
                     val loader = com.ayanami.reader.mods.ModLoader(java.io.File(filesDir, "mods"))
                     val report = loader.scan()
                     // 注意：**不能在 isEmpty 时提前 return** ——

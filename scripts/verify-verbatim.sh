@@ -47,6 +47,9 @@ should_skip() {
     # 只放行 assets/store/ 这一个目录，**不放 assets/ 整体** ——
     # 引擎的 assets 里有 defaultData/bookSources.json 等，那些必须逐字一致。
     app/src/main/assets/store/*|*/app/src/main/assets/store/*) return 0 ;;
+    # 本项目自己的示例 MOD（M2-S5 新增：3 个演示槽位的 MOD）。
+    # 只放行 assets/mods/ —— 引擎自己的 assets 里有 defaultData/ 等，那些必须一致。
+    app/src/main/assets/mods/*|*/app/src/main/assets/mods/*) return 0 ;;
   esac
   return 1
 }

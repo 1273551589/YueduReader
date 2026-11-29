@@ -49,7 +49,7 @@ internal object SettingsCatalog {
     }
 
     /** 本项目自己的二级页。 */
-    internal enum class InAppTarget { HISTORY, SOURCES }
+    internal enum class InAppTarget { HISTORY, SOURCES, MODS }
 
     /**
      * 行首图标。
@@ -63,6 +63,8 @@ internal object SettingsCatalog {
         SYNC("⇄"),
         CONTENT("▤"),
         SOURCES("❏"),
+        /** MOD 管理。独立图标 —— 与书源区分开，也避免「行图标重复」的断言失败。 */
+        MODS("▩"),
         THEME("◐"),
         WELCOME("✦"),
         BACKUP("☁"),
@@ -121,6 +123,7 @@ internal object SettingsCatalog {
         Group(
             listOf(
                 Row.InApp("书源与 MOD", SettingIcon.SOURCES, InAppTarget.SOURCES),
+                Row.InApp("MOD 管理", SettingIcon.MODS, InAppTarget.MODS),
                 Row.Bridge("外观与主题", SettingIcon.THEME, CONFIG_ACTIVITY, TAG_THEME),
                 Row.Bridge("欢迎页配置", SettingIcon.WELCOME, CONFIG_ACTIVITY, TAG_WELCOME),
             ),

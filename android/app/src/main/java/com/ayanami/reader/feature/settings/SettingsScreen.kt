@@ -1,5 +1,6 @@
 package com.ayanami.reader.feature.settings
 
+import com.ayanami.reader.feature.mods.ModStudioScreen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -61,6 +62,11 @@ internal fun SettingsScreen(
     when (page) {
         SettingsCatalog.InAppTarget.HISTORY.name -> {
             HistoryScreen(services = services, onBack = { page = null }, modifier = modifier)
+            return
+        }
+        SettingsCatalog.InAppTarget.MODS.name -> {
+            androidx.activity.compose.BackHandler(enabled = true) { page = null }
+            ModStudioScreen(modifier = modifier)
             return
         }
         SettingsCatalog.InAppTarget.SOURCES.name -> {

@@ -51,6 +51,7 @@
 | M1-S4 | 筛选块滚动折叠（NestedScrollConnection） | `d8648b9` | Director | 1 | pending | pending | `docs/parity/steps/M1-S4-evidence.md` + `StoreFilterBarCollapsible.kt` | 2026-11-29 22:05 |
 | M1-S5 | 快照缓存 + sourceGroup + R18 三态 | `1a73eef` | Director | 1 | pending | pending | `docs/parity/steps/M1-S5-evidence.md` + `StoreSnapshotCache.kt` + `R18DisplayMode.kt` | 2026-11-29 22:25 |
 | M1-S6 | 模块审计 + 发布 v1.0.0-alpha.2 | `a73303c` | Director | 1 | pending | pending | `docs/parity/steps/M1-S6-evidence.md` | 2026-11-29 23:00 |
+| M2 | MOD 引擎（6 槽全接）+ Mod Studio + 3 示例 MOD | `94024e9` | Director | 1 | pending | pending | `docs/parity/steps/M2-evidence.md` + `feature/mods/ModStudioScreen.kt` + `mods/ModSlots.kt` | 2026-11-29 23:40 |
 | M0-S8 | 体检 + 后台巡检 + 43 源回归台账 | | | | | | | |
 | M0-S9 | 最小 MOD SDK + 示例 MOD | | | | | | | |
 | M0-S10 | 模块级审计（1.7）+ 发布产物 | | | | | | | |
