@@ -1,228 +1,175 @@
 # YueduReader
 
-一个兼容 [Legado（阅读）](https://github.com/gedoor/legado) 书源规则的 Android 阅读器。
+一个 Android 阅读器，兼容 [Legado（阅读）](https://github.com/gedoor/legado) 的书源格式。
 
-> 规则引擎是按 Legado 的**语义自己实现的**，不依赖原版源码。
+底层引擎是 Legado 的**逐字副本**（GPL-3.0），UI 层重写为 Jetpack Compose，
+自家页面通过「模块注册表 + 宿主」的插件式结构挂上去。
+
+> **当前状态：M0 测试版（v1.0.0）**，经历了大规模重构。
+> 五大页面骨架已通、书源导入→搜索→详情→目录→正文全链路可用，
+> 但仍有明确未完成项，见文末[已知限制](#已知限制)。
 
 ---
 
 ## 它是什么
 
-导入 Legado 格式的 `.json` 书源，搜索、加书架、读正文。支持声明式 MOD 换肤和扩展。
+导入 Legado 格式的 `.json` 书源，搜索、加书架、读正文。
 
 | | |
 |---|---|
-| 语言 / UI | Kotlin + Jetpack Compose |
-| 规则支持 | CSS 选择器 / JSON path / XPath / `@js` (Rhino) |
-| 目标平台 | Android 8.0+（minSdk 26） |
-| 当前版本 | **v0.8.1** |
+| 语言 / UI | Kotlin + Jetpack Compose（自家页面）/ AndroidX View + XML（引擎页面） |
+| 引擎 | Legado 逐字复制（规则：CSS / JSONPath / XPath / `@js` Rhino / WebView） |
+| 目标平台 | Android 8.0+（`minSdk 26`，`targetSdk 36`） |
+| 包名 | `com.ayanami.reader` |
+| 许可 | AGPL-3.0（见[许可](#许可)） |
 
-## 工程结构
+## 架构
 
-拆成 11 个模块，依赖严格单向（箭头即编译顺序）：
+分两半：**引擎**和**自家 UI**。
 
 ```
-core:model     纯数据实体 + RuleError
-core:network   OkHttp 工厂 / HostGate / 代理
-core:rule      Legado 规则引擎 + 书源会话 + 体检 + 分类 + 书城引擎
-core:pixiv     Pixiv 抓取引擎
-core:storage   书架 / 阅读历史 / 书源 / 净化规则 / 进度 / 设置
-core:design    设计令牌 + 通用组件
-core:mod-sdk   MOD 加载 + FeatureModule / HostServices / Navigator 契约
-core:state     应用状态中枢（ReaderViewModel + 各扩展）
-
-feature:reader     阅读器
-feature:shelf      书架 / 历史 / 书源 / 详情 / 搜索 / 设置
-feature:bookstore  书城（占位）
-feature:pixiv      Pixiv（占位）
-
-:app           极简宿主壳
+android/
+  app/                       宿主与自家页面
+    src/main/java/
+      com/ayanami/reader/
+        host/                HostActivity + HostScaffold（底栏、路由、内容区）
+        modules/             ModuleCatalog — 全 App 唯一知道「有哪些 Tab」的地方
+        feature/             自家 Compose 页面
+          shelf/             书架
+          history/           历史
+          source/            书源管理
+          settings/          设置
+          read/              阅读器（Activity + 三态菜单 + 目录）
+        mods/               MOD 加载
+      io/legado/app/         引擎（逐字复制，不改）
+  core/design/               设计令牌 + 组件库 + Design Gallery
+  core/mod-sdk/              FeatureModule / HostServices / 路由契约
+  modules/{book,rhino,web}/  引擎依赖模块
 ```
 
-`:app` 不硬编码任何业务页面：底栏完全由 `FeatureRegistry` 驱动。
-加一个新 Tab = 实现一个 `FeatureModule` + 注册一次，宿主一行不用改。
+### 宿主是「空壳」
+
+`:app` 不硬编码任何业务页面。底栏每一格来自 `FeatureModuleRegistry.tabs()`，
+点进去渲染什么来自 `ModuleRoute`。加一个 Tab = 写一个 `FeatureModule` + 在
+`ModuleCatalog.modules()` 里加一行，宿主一行不用改。
 
 ```kotlin
-FeatureRegistry().registerAll(defaultFeatureModules(vm, vm.state))
+// android/app/src/main/java/com/ayanami/reader/modules/ModuleCatalog.kt
+fun modules(): List<FeatureModule> = listOf(
+    ShelfModule(),      // 书架   order 10
+    StoreModule(),      // 书城   order 20（占位）
+    PixivModule(),      // Pixiv  order 30（占位）
+    SearchModule(),     // 搜索   order 40
+    SettingsModule(),   // 我的   order 50
+)
 ```
 
-### 数据存储（书架与历史分离）
+`RouteRegistrationTest` 守着这条：`Routes` 里每个常量必须在 NavHost 注册过，
+禁止字符串字面量路由。
 
-| 文件 | 谁在写 | 语义 |
-|---|---|---|
-| `bookshelf.json` | 用户点「加入书架」 | 收藏，只有用户能改 |
-| `readingHistory.json` | 阅读器每次翻章/停手 | 读过的痕迹，自动写 |
-| `bookSources.json` | 导入/删除书源 | 书源 |
-| `replaceRules.json` | 净化规则管理页 | 自定义规则 + 内置规则的启停覆盖 |
-| `progress.json` | —— | v0.7.x 旧格式，启动时一次性迁移 |
+### 引擎是逐字副本
 
-两份存储互不写入：移出书架不丢进度，清空历史不影响收藏。
+`scripts/verify-verbatim.sh` 拿 `io.legado.app` 全部源码跟上游快照逐个比对。
+任何一处不一致都判 FAIL（`strings.xml` 的 `app_name` 一行例外，有专用断言守着）。
+
+改动引擎的唯一合法方式是 `docs/parity/DEVIATIONS.md` 里登记过的构建配置层改动
+（`applicationId` / `minSdk` / 剥离 Firebase）。**源码一个字都不改。**
 
 ## 功能
 
-### 规则引擎
+按 M0 实际交付：
 
-| 语法 | 状态 |
-|---|---|
-| CSS 选择器（jsoup） | ✅ |
-| **Legado 默认选择器**：`class.` / `id.` / `tag.` / `text.` / `children` | ✅ |
-| **索引后缀**：`.0` / `.-1` / `!0` / `[1,3]` / `1:3` / `!0:2` | ✅ |
-| **`@` 链式逐级下钻**（末段取值符才提取字符串） | ✅ |
-| `@Json:` / `$.` / `$[` 自动判 JSON | ✅ |
-| `@XPath:` | ✅ |
-| `&&` / `\|\|` 组合 | ✅ |
-| `##正则##替换###` | ✅（含超时保护） |
-| `@put` / `@get` 变量 | ✅ |
-| `{{}}` 插值 | ✅ |
-| `@js:` 脚本 | ✅（Rhino 1.7.15，含死循环中断） |
-| 后缀脚本 `规则主体<js>脚本</js>` | ✅（前段结果注入 `result`） |
-| 严格 → 宽松 JSON 双路径 | ✅ |
-| `nextTocUrl` / `nextContentUrl` 分页 | ✅（50 页上限 + 防环） |
-| 相对 `searchUrl` / `exploreUrl` / `tocUrl` 拼基地址 | ✅ |
-| POST body 里的 `{{key}}` / `{{page}}` 替换 | ✅ |
-| 请求参数按书源声明的 `charset` 编码（GBK 站） | ✅ |
-| `ruleContent.replaceRegex`（`##正则##替换##`）+ 内置通用净化 | ✅ |
-| `exploreUrl`：纯文本 / JSON 数组 / `@js` 动态生成 | ✅ |
-| `ruleExplore.bookList` 为空时回落 `ruleSearch` | ✅ |
-| `source` / `book` / `chapter` 上下文 + `cookie` / `cache` | ✅ |
-| `enabled` 与 `bookSourceEnabled` 双写法兼容 | ✅ |
-| 四阶段 `init` 预处理 | ✅ |
-| `bookUrlPattern` 搜索直跳详情 | ✅ |
-| `%%` 列表交织 / `-` `+` 排序修饰符 | ✅ |
-| `header` 支持 `@js:` 动态生成 | ✅ |
-| 遵守 `concurrentRate` | ✅ |
-| 可选 WebView 抓取（`java.webView`） | ✅ |
+### ✅ 可用
 
-### 其他
+- **书源导入**：本地文件 / 在线 / 扫码（走引擎的 `BookSourceActivity`）
+- **书源管理**：列表、分组、多选批量启用/禁用/校验/导出/删除
+- **搜索**：走引擎 `SearchActivity`，多源并发
+- **详情 → 目录 → 正文**：完整链路
+- **书架**：网格/列表、分组胶囊、未读徽章、长按菜单、滚动隐藏底栏
+- **历史**：只读 `readRecord`，按今天/本周/更早分桶；清空历史不影响书架
+- **阅读器**：沉浸 / 菜单 / 显示抽屉三态，3×3 点击区，目录跳章，进度记忆，首启九宫格引导
+- **显示抽屉 6 项真生效**：字号 / 行距 / 页边距 / 三套纸色 / 翻页模式 / 音量键翻页
+- **MOD**：声明式 JSON，3 个槽（阅读背景 / 额外书源 / App 主色），装/卸/回滚都验过
+- **备份与恢复**：WebDAV
 
-- **书源导入**：数组 / 单对象 / 分组对象三种形态，按 `bookSourceUrl` 去重，坏条目单独列出
-- **书源体检**：搜索 → 详情 → 目录 → 正文**四段全部校验**，任一段不过就不算可读。
-  结果在界面上摊成四个小药丸，一眼看出哪段挂了
-- **假正文识别**：登录墙 / 付费章节 / 转码中 / 人机验证 → 明确报「需登录或人机验证」，
-  而不是假装「未取到正文」
-- **错误定位**：能指出**具体哪个字段、哪条规则**出错（如 `搜索规则（ruleSearch）` + `(unclosed`）
-- **封面**：Coil 加载 + 无封面时按书名稳定取色的初字占位图
-- **智能分类**：本地关键词加权投票，书名(5) + 简介(2) + 书源 kind(2)，
-  输出 10 个一级分类 + 属性标签 + R18 细分（R18 判定宁可错杀）
-- **MOD**：声明式（`theme` / `sources` / `categories`），**零代码执行**
+### ⚠️ 占位（点得进去，明确写着「待实现」）
 
-### 界面
-
-底部 5 Tab：**书架 / 书城 / Pixiv / 搜索 / 设置**
-
-- **书城**：只聚合通过四段校验的书源。四层筛选（主分类 / R18 细分 / 内容分级 / 书源胶囊）
-  + 4 种排序 + 渐进式加载（滚到底才拉下一页，按域名限流，单源最多 6 页）
-- **书架**：入口卡片 + 最近阅读（真实进度，点进去跳回上次那一章）
-- **设置**：R18 总开关、书源与 MOD 管理、阅读器（字号/行距/三套纸色/翻页）、Pixiv
-
-### 离线缓存
-
-- 按域名并发闸门（默认 2）+ **断点续传** + **失败重试**
-- 缓存优先读取：命中就零网络请求
-- 导出 TXT 到 `Android/data/com.ayanami.reader/files/exports/`
-
-### 跨源切换
-
-详情页可直接换到别的源，章节按标题匹配，匹配不上按进度比例对齐。
-
-### R18 安全边界
-
-开关关闭时成人内容**根本不会进结果集**，不是靠 UI 不显示。三层过滤：
-
-1. 加载时（`BookstoreEngine.fetchOne`）：成人书直接丢弃
-2. 筛选时（`BookstoreState.visible`）：再挡一次，防「设置异步加载后才关开关」
-3. 判定时（`BookClassifier`）：书源分组/kind 带 R18 标记 → 整源强制标成人
-
-设计原则是**宁可错杀** —— 漏一本的代价是「用户没开 R18 也看到了」，
-误判的代价只是少显示一本。
+- **书城**：`StoreModule` 是一个说明页 —— 书城是 Legado 没有的东西，不桥接
+- **Pixiv**：同上
 
 ## 安装
 
-从 [Releases](https://github.com/YOUR_NAME/YueduReader/releases) 下载最新 APK。
+从 [Releases](https://github.com/1273551589/YueduReader/releases) 下载 APK。
 
-> release 包用 debug key 签名。如已有其他签名版本，需先卸载。
+**从 v0.8.x 升级必须先卸载**（签名变了，无法覆盖安装）：
 
-## 使用
-
-1. 打开 App → 底部「书源」→ 导入 `.json` 文件或粘贴 JSON
-2. 点「测」跑一次体检，确认能用
-3. 底部「搜索」→ 输入关键词 → 点结果进详情 → 选章节阅读
-
-> 建议先跑体检：`书源` 页点「全部重测」。四段全通的源才会显示绿色，
-> 被登录墙挡住的会标「需登录或人机验证」—— 这类源需要先在浏览器登录导 Cookie。
-
-仓库自带一个示例书源：`sources/sfacg-lightnovel.json`（SF轻小说）。
-
-## MOD
-
-`mods/` 里有两个示例，打包好的在 `dist/*.mod.zip`。
-
-```
-mods/warm-theme/
-  mod.json          { id, name, version, type, entry }
-  theme.json        颜色 / 字体 / 圆角 → CSS 变量
-mods/light-novel-sources/
-  mod.json
-  sources/*.json    Legado 格式书源包
+```bash
+adb uninstall com.ayanami.reader
+adb install YueduReader-1.0.0-release.apk
 ```
 
-安装：把 `.mod.zip` 放进设备的 `Android/data/com.ayanami.reader/files/mods/`，重启 App。
-
-**MOD 不支持执行代码** —— 这是刻意的，见 [SECURITY.md](SECURITY.md)。
+卸载会清空 App 数据。要保留书架/进度，先在新旧版里都用「我的 → 备份与恢复」走 WebDAV。
+**不要**指望 `adb shell run-as ... tar` —— release 包 `debuggable=false`，那条命令会失败，
+而且是在数据已经清空之后才发现备份根本没生成。
 
 ## 从源码构建
 
 ```bash
 cd android
-./gradlew testDebugUnitTest      # 81 个测试（含 8 条真实联网端到端）
-./gradlew assembleRelease        # 产出 APK
+./gradlew :app:testDebugUnitTest   # 2235 个测试
+./gradlew :app:assembleRelease     # 产出 APK
 ```
 
-需要 JDK 17 + Android SDK（`compileSdk 36`）。`local.properties` 里的 `sdk.dir` 要自己建，或用 `ANDROID_HOME`。
+需要 **JDK 21**（JDK 25 会在 AGP 配置阶段报 `25.0.4.1` 直接失败）和 Android SDK（`compileSdk 36`）。
+`local.properties` 里写 `sdk.dir=...`。
 
-## 项目结构
+release 签名读 `keystore/keystore.properties`（不进仓库）。没有该文件时产出 `-unsigned.apk`，
+**不会**悄悄回落到 debug 证书。
 
-```
-android/                       可编译的 Android 工程
-  app/src/main/java/com/ayanami/reader/
-    core/rule/                 规则引擎（切分 / 求值 / JS 运行时 / 正则保护）
-    core/net/                  HTTP（编码猜测 / 302 跟随 / 每域名间隔）
-    core/pipeline/             搜索 → 详情 → 目录 → 正文
-    mod/                       声明式 MOD 加载
-    ui/                        Compose 界面
-  app/src/test/                81 个单元测试
-shim-fidelity/                 保真度测试（android.util.Base64 / Cookie 分桶）
-sources/                       示例书源
-mods/                          示例 MOD
-releases/                     各版本发布说明
-docs/screenshots/              截图
-```
+## 验证
+
+| 项 | 命令 | 结果 |
+|---|---|---|
+| 单元测试 | `:app:testDebugUnitTest --rerun-tasks` | 2235 通过 / 0 失败 |
+| 引擎逐字一致 | `./scripts/verify-verbatim.sh` | 2823/2828 文件一致，差异全在登记过的偏差里 |
+| 审计引用可解析 | `./scripts/verify-audit-refs.py` | PASS |
+| 签名凭据可读 | `./scripts/verify-keystore-credential.sh` | PASS（从凭据文件反读 → keytool 实签） |
+| 装机冒烟 | 模拟器启动 | 零 `FATAL EXCEPTION` |
 
 ## 已知限制
 
-- 不支持 `webView` / `webJs`（需要过 Cloudflare 的源不可用）
-- 不支持 `Packages.*`（`@js` 直接访问 Java 类；安全策略，约损失 1/60 源）
-- MOD 不能单独禁用（只能删目录）
-- 书架 UI 是占位，阅读进度只写不读
-- 持久化用 JSON 文件，不是 SQLite
+- **TTS 未做** —— 阅读器「朗读」入口灰显「暂未支持」，不是死点击
+- **目录页**没有引擎 `TocActivity` 的分组与书签页
+- **MOD 还有 3 个槽未实现**：`purify`（净化规则）/ `lexicon`（词典）/ `theme`（主题）
+- **后台书源巡检未做** —— 只能手动点「全部重测」
+- **书城 / Pixiv 是占位页**
+- 除 Design Gallery 外，各页没有成对的浅色/深色截图
 
 完整清单见 [docs/LIMITATIONS.md](docs/LIMITATIONS.md)。
 
 ## 文档
 
 - [CHANGELOG.md](CHANGELOG.md) — 版本更新记录
+- [releases/](releases/) — 每个版本的详细说明
+- [docs/parity/](docs/parity/) — 与上游的对账、偏差登记、逐步证据
+- [docs/mod-dev-guide.md](docs/mod-dev-guide.md) — 写一个 MOD
 - [SECURITY.md](SECURITY.md) — 安全边界与设计取舍
 - [docs/LIMITATIONS.md](docs/LIMITATIONS.md) — 完整限制清单
-- [docs/WORKLOG.md](docs/WORKLOG.md) — 开发过程记录（含踩过的坑）
-
-## 致谢
-
-规则语义参考 [Legado](https://github.com/gedoor/legado)（GPLv3）。本项目是独立实现，未复制其源码。
 
 ## 许可
 
-[MIT](LICENSE)
+本项目整体以 **AGPL-3.0** 发布，见 [LICENSE](LICENSE)。
+
+因为它**包含 Legado 的逐字副本**（上游 GPL-3.0）并参考了 pixiv-viewer-app
+（上游 AGPL-3.0-only），合并分发时采用最严格的那个。
+
+- 上游来源与快照哈希：[NOTICE](NOTICE)
+- 第三方组件清单与许可证：[THIRD_PARTY.md](THIRD_PARTY.md)
+- 重构前的旧代码（MIT）归档在 `_legacy/`，保留其原始 LICENSE
+
+> ⚠️ **这个许可结论尚未经法律确认**，是工程上最保守的选择。若你要用于商业场景，
+> 请自行咨询律师。
 
 ---
 
-> 本项目仅供个人学习与自用。不内置任何内容，不带书源。使用者需自行确保所访问内容的合法性。
+> 本项目不内置任何内容，不带书源。使用者需自行确保所访问内容的合法性。
