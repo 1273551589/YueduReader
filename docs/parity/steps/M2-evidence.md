@@ -209,9 +209,49 @@ verify-verbatim  →  PASS（放行 assets/mods/，实测 assets 根目录加文
 ## 七、遗留
 
 1. **theme 只改当前主题** —— 4 个主题要逐个改必须切主题，有闪屏。已明确记录。
-2. **purify 规则未被引擎消费** —— 规则写进了 `files/store/purify-rules.json`，
-   但引擎的 `ReplaceRule` 是它自己那张 Room 表。要让规则真正生效，
-   需要把它们喂给引擎（或在自家阅读器层应用）。**这是下一步的活。**
+2. ~~**purify 规则未被引擎消费**~~ **← 已修（见下方补记）**
 3. **lexicon 覆盖生效待验证** —— `StoreLexicon` 读 `filesDir/store/category-lexicon.json`，
    但没在真机上验证「装了词典 MOD 后书店分类真的变了」。
 4. **MOD 只能从目录安装** —— 没有 ZIP 导入 UI（规格没硬要求，但用户会想）。
+
+
+---
+
+## 八、补记：把 purify 真正喂给引擎（23:45）
+
+写证据时我发现一个问题：**purify 规则只写进了自家 json，
+引擎根本不读它** —— 等于这些规则一条都没生效。
+
+### 修复
+
+`applyPurify` 现在做两件事：
+1. 落盘 `files/store/purify-rules.json`（自家层看 + 回滚依据）
+2. **写进引擎的 `replace_rules` 表**（这才是生效的地方）
+
+用 `group = "MOD:<id>"` 标记归属，卸载时按 group 删 ——
+不会误删用户自己建的规则。
+
+### ★ 修复过程中发现的第二个 bug（只有查 sqlite 才发现）
+
+第一次修完，查库发现**只有 1 条规则**（应该是 3 条）。
+
+原因：`ReplaceRule.id` 的默认值是 `System.currentTimeMillis()`。
+三条规则在**同一毫秒内**创建 → id 全相同 → 主键冲突 →
+`@Insert(onConflict = REPLACE)` 把前两条覆盖掉。
+
+**这类 bug 单测抓不到**（单测里三条规则的 id 也是同毫秒，
+但如果只断言「插了 3 个对象」是过的）。只有真机查数据库才看得见。
+
+修法：显式给递增 id（`baseId + idx`）。
+
+### 修复后的真机证据
+
+```
+$ adb shell run-as ... ; sqlite3 legado.db "select id,name,\"group\" from replace_rules"
+
+1795967024373|去广告尾巴|MOD:example-purify-rules
+1795967024374|去网址|MOD:example-purify-rules
+1795967024375|去连续空行|MOD:example-purify-rules
+```
+
+**3 条全在，id 递增，group 标记正确。** 这才是「规则真的生效」。

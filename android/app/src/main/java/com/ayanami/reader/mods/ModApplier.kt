@@ -3,6 +3,7 @@ package com.ayanami.reader.mods
 import android.content.Context
 import android.graphics.Color
 import android.util.Log
+import kotlinx.coroutines.flow.first
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookSource
 import io.legado.app.help.config.ReadBookConfig
@@ -280,6 +281,17 @@ internal class ModApplier(private val context: Context) {
         val text = prev.optString("text", "")
         val target = File(File(context.filesDir, "store"), "purify-rules.json")
         return runCatching {
+            // 1) 从引擎的表里删掉这个 MOD 插入的规则（按 group 匹配）
+            val group = runCatching { JSONObject(rec.applied).optString("group") }
+                .getOrDefault("")
+            if (group.isNotEmpty()) {
+                kotlinx.coroutines.runBlocking {
+                    appDb.replaceRuleDao.flowAll().first()
+                        .filter { it.group == group }
+                        .forEach { appDb.replaceRuleDao.delete(it) }
+                }
+            }
+            // 2) 还原文件
             if (!existed) {
                 target.delete()
             } else {
@@ -527,18 +539,14 @@ internal class ModApplier(private val context: Context) {
         @Suppress("UNCHECKED_CAST")
         val rules = result.payload["rules"] as List<Map<String, String>>
 
-        val root = runCatching {
-            JSONObject(prevText ?: "{}")
-        }.getOrElse { JSONObject() }
-        // 按 modId 分组，便于卸载时只删自己的
+        // ---- 1) 落盘（给自家层看，也是回滚依据） ----
+        val root = runCatching { JSONObject(prevText ?: "{}") }.getOrElse { JSONObject() }
         val byMod = root.optJSONObject("byMod") ?: JSONObject().also { root.put("byMod", it) }
-
         val arr = JSONArray()
         rules.forEach { r ->
             arr.put(
                 JSONObject().apply {
-                    put("name", r["name"])
-                    put("pattern", r["pattern"])
+                    put("name", r["name"]); put("pattern", r["pattern"])
                     put("replacement", r["replacement"])
                 },
             )
@@ -547,15 +555,51 @@ internal class ModApplier(private val context: Context) {
 
         return runCatching {
             target.writeText(root.toString())
-            // 回滚数据存「MOD 加之前是不是已有这个文件 + 内容」
+
+            // ---- 2) 真正喂给引擎 ----
+            //
+            // ★ 这一步是关键。只写文件的话引擎**根本不会读** ——
+            // 引擎的净化走 `appDb.replaceRuleDao`，不看我们的 json。
+            // 所以 MOD 的规则必须进那张表才算生效。
+            //
+            // 用 group 标记归属（`MOD:<id>`），卸载时按 group 删，
+            // 不会误删用户自己建的规则。
+            val group = "MOD:${mod.id}"
+            // 先清掉这个 MOD 之前留下的（重复启用时）
+            kotlinx.coroutines.runBlocking {
+                appDb.replaceRuleDao.flowAll().first()
+                    .filter { it.group == group }
+                    .forEach { appDb.replaceRuleDao.delete(it) }
+            }
+
+            // ★ id 必须显式递增。
+            // `ReplaceRule.id` 的默认值是 `System.currentTimeMillis()`，
+            // 三条规则在同一毫秒内创建 → id 全相同 → 主键冲突 → REPLACE
+            // 把前两条覆盖掉，最后数据库里只剩一条。
+            // （这个 bug 是真机查 sqlite 才发现的：预期 3 条，实际 1 条）
+            val baseId = System.currentTimeMillis()
+            val inserted = rules.mapIndexed { idx, r ->
+                io.legado.app.data.entities.ReplaceRule(
+                    id = baseId + idx,
+                    name = r["name"].orEmpty(),
+                    pattern = r["pattern"].orEmpty(),
+                    replacement = r["replacement"].orEmpty(),
+                    isRegex = true,
+                    isEnabled = true,
+                    scopeContent = true,
+                    group = group,
+                )
+            }
+            appDb.replaceRuleDao.insert(*inserted.toTypedArray())
+
             saveRecord(
                 mod.id, "purify",
                 JSONObject().put("existed", prevText != null).put("text", prevText ?: "").toString(),
-                JSONObject().put("count", rules.size).toString(),
+                JSONObject().put("count", rules.size).put("group", group).toString(),
             )
             true
         }.getOrElse { e ->
-            Log.e(TAG, "purify 落盘失败：${e.message}", e)
+            Log.e(TAG, "purify 应用失败：${e.message}", e)
             runCatching { if (prevText != null) target.writeText(prevText) else target.delete() }
             false
         }
