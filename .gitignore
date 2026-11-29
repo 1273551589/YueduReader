@@ -42,3 +42,7 @@ android/app/google-services.json
 # Python 缓存
 __pycache__/
 *.pyc
+
+# M0 正式签名：密码不能进仓库
+keystore/keystore.properties
+keystore/*.jks

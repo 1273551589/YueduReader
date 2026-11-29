@@ -1,7 +1,7 @@
 {
  "docs/parity/DEVIATIONS.md": {
-  "digit_count": 1076,
-  "fingerprint": "ab0406d1ac29eabc",
+  "digit_count": 1122,
+  "fingerprint": "d5e974aaae90c95a",
   "tokens": {
    "arrow:不是=2205>2183": 1,
    "arrow:对账基准是=674>630": 1,
@@ -70,6 +70,7 @@
    "sratio:9/0/0/20/14": 1,
    "verdict:FAIL@12": 1,
    "verdict:FAIL@13": 1,
+   "verdict:FAIL@14": 1,
    "verdict:FAIL@2": 1,
    "verdict:FAIL@3": 1,
    "verdict:FAIL@4": 1,
@@ -119,8 +120,8 @@
   }
  },
  "docs/parity/STEP-LEDGER.md": {
-  "digit_count": 1510,
-  "fingerprint": "ed67cf5d37bd32af",
+  "digit_count": 1525,
+  "fingerprint": "292a3d5e7ca9dba7",
   "tokens": {
    "arrow:READABLE=4>8": 2,
    "arrow:TintHelper=58>88": 1,

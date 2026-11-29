@@ -129,8 +129,18 @@ def versionCodeAtBase = 37540
     implementation platform(libs.firebase.bom)
     implementation libs.firebase.analytics
     implementation libs.firebase.perf
+        if (project.hasProperty("RELEASE_STORE_FILE")) {
+                storeFile file(RELEASE_STORE_FILE)
+                storePassword RELEASE_STORE_PASSWORD
+                keyAlias RELEASE_KEY_ALIAS
+                keyPassword RELEASE_KEY_PASSWORD
+            if (project.hasProperty("RELEASE_STORE_FILE")) {
+            applicationIdSuffix '.release'
+                signingConfig = signingConfigs.myConfig
+            }
 EOF
   cat > "$allowed_added" <<'EOF'
+}
 // M0-S10 修正：原实现以 upstream 的 base commit 为基准，
 // 但本仓库是**重新初始化**的（该 commit 不在历史里），
 // `git rev-list` 会报 "Invalid revision range" 并静默回落到 30000 ——
@@ -159,6 +169,26 @@ def versionCodeAtBase = 100
     implementation libs.compose.runtime
     implementation libs.compose.material3
     debugImplementation libs.compose.ui.tooling
+// M0：正式签名。优先命令行 -PRELEASE_STORE_FILE=...，否则读 keystore/keystore.properties。
+// 两者都没有时 release 不签名（产出 -unsigned.apk），不会悄悄用 debug key。
+def keystorePropsFile = rootProject.file("../keystore/keystore.properties")
+def keystoreProps = new Properties()
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+def ksStoreFile = project.findProperty("RELEASE_STORE_FILE") ?: keystoreProps.getProperty("storeFile")
+def ksStorePass = project.findProperty("RELEASE_STORE_PASSWORD") ?: keystoreProps.getProperty("storePassword")
+def ksKeyAlias = project.findProperty("RELEASE_KEY_ALIAS") ?: keystoreProps.getProperty("keyAlias")
+def ksKeyPass = project.findProperty("RELEASE_KEY_PASSWORD") ?: keystoreProps.getProperty("keyPassword")
+        if (ksStoreFile != null) {
+                storeFile rootProject.file(ksStoreFile)
+                storePassword ksStorePass
+                keyAlias ksKeyAlias
+                keyPassword ksKeyPass
+            if (ksStoreFile != null) {
+            // M0 决定：release 用**正式包名** com.ayanami.reader，
+            // 不再加 '.release' 后缀 —— 否则与 v0.8.x 包名不同、无法覆盖升级。
+            // 代价：同一台设备上 release 与 debug 不能共存（debug 仍是 .debug，所以其实可以）。
+            // debug 保持自己的签名（不占用正式 keystore），避免调试包污染正式签名
 EOF
 
   while IFS= read -r line; do
@@ -263,12 +293,21 @@ check_manifest_moves_launcher_only() {
   local removed
   removed=$(printf '%s\n' "$d" | grep -E '^-[^-]' | sed 's/^-//' || true)
   local bad_removed=""
+  # M0：只允许**一处** \`android:exported="true"\` 被删（MainActivity 关掉外部拉起）。
+  # 用计数而不用通配，防止将来悄悄把别的组件也改成不导出。
+  local exported_removed
+  exported_removed=$(printf '%s\n' "$removed" | grep -c '^\s*android:exported="true"\s*$' || true)
+  if [ "$exported_removed" -gt 1 ]; then
+    err "$f 删除了 $exported_removed 处 android:exported=\"true\" —— 只允许 1 处（MainActivity）"
+  fi
   while IFS= read -r line; do
     [ -z "$line" ] && continue
     case "$line" in
       *'<intent-filter>'*|*'</intent-filter>'*|*'android.intent.action.MAIN'*|*'android.intent.category.LAUNCHER'*|'') ;;
       *'android:theme="@style/AppTheme.Welcome">'*) ;;
       *'<!--'*|*'-->'*) ;;   # 注释可以增删
+      # M0：MainActivity 由导出改不导出（计数在上面已限制为 1 处）
+      *'android:exported="true"'*) ;;
       *) bad_removed="$bad_removed\n$line" ;;
     esac
   done <<EOF
@@ -289,11 +328,19 @@ EOF
     case "$line" in
       # M0-S5：欢迎页降级为普通 activity（去掉 intent-filter 后的收尾）
       *'<!-- 原主入口'*|*'<!-- M0-S5'*|*'<!--'*|*'-->'*) ;;
+      # M0：MainActivity exported=true→false 的说明注释
+      *'它已经没有 LAUNCHER intent-filter'*) ;;
+      *'但仍 exported=true'*) ;;
+      *'看到的是引擎原文隐私协议'*) ;;
+      *'改 false 后'*) ;;
+      *'M0 决定：exported 改 false'*) ;;
       *'com.ayanami.reader.host.HostActivity'*) ;;
       *'android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"'*) ;;
       *'android:windowSoftInputMode="adjustResize"'*) ;;
       *'<intent-filter>'*|*'</intent-filter>'*) ;;
       *'android.intent.action.MAIN'*|*'android.intent.category.LAUNCHER'*|'') ;;
+      *'android:exported="true"'*) ;;
+      # M0：MainActivity 的 exported 由 true 改 false（唯一允许的一处 exported 删除）
       *'android:exported="true"'*) ;;
       *'android:theme="@style/AppTheme.Light"'*) ;;
       *'</activity>'*) ;;
@@ -307,6 +354,11 @@ EOF
       *'注意：必须放在已有的 application 块内'*) ;;
       *'另开一个 application 块会让全部 Legado Activity 无法解析'*) ;;
       *'android:exported="false"'*) ;;
+      # M0：MainActivity 从 exported=true 改 false（外部拉起会显示引擎原文隐私）
+      *'它已经没有 LAUNCHER intent-filter'*) ;;
+      *'但仍 exported=true → 外部 App 可直接拉起它'*) ;;
+      *'看到的是引擎原文隐私协议'*) ;;
+      *'改 false 后：App 内部'*) ;;
       *'android:theme="@style/Theme.AppCompat.Light.NoActionBar"'*) ;;
       *'android:theme="@style/AppTheme.Welcome" />'*) ;;   # 欢迎页去掉 intent-filter 的收尾
       *'<activity'*) ;;

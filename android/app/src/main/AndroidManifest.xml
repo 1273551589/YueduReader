@@ -148,11 +148,16 @@
             </intent-filter>
         </activity>
         <!-- 主界面 -->
+        <!-- M0 决定：exported 改 false。
+             它已经没有 LAUNCHER intent-filter（M0-S5 把入口移到 HostActivity），
+             但仍 exported=true → 外部 App 可直接拉起它，
+             看到的是引擎原文隐私协议（含「采用 Google Firebase」，与实际不符，DEV-003/057）。
+             改 false 后：App 内部（BridgeScreen 等）仍能启动（同包不受限），外部拉不起。 -->
         <activity
             android:name=".ui.main.MainActivity"
             android:alwaysRetainTaskState="true"
             android:configChanges="locale|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|uiMode"
-            android:exported="true"
+            android:exported="false"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize" />
         <!-- 阅读界面 -->

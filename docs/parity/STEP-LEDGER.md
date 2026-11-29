@@ -42,6 +42,7 @@
 | M0-S8 | 健康检查 + 44 源台账 | `7f7edd7` | Director | 2 | rv-m0s8-2026-11-29（CONDITIONAL-PASS：差异解释全是编的）→ Director 重写 | **PASS**（台账 44/44 逐条核对通过） | `docs/parity/steps/M0-S8-evidence.md` + `M0-S8-ledger.md` + `feature/source/SourceBuckets.kt` | 2026-11-29 02:30 |
 | M0-S9 | 最小 MOD SDK + 3 槽 + 示例 MOD | `e821138` | Director | 2 | reviewer-m0s9-independent（CONDITIONAL-PASS：layout 理由又编、回滚单测缺失、改了守卫脚本）→ Director 把 layout 做出来 + 补 8 条回滚单测 + 登记 DEV-052 | **PASS** | `docs/parity/steps/M0-S9-evidence.md` + `docs/mod-dev-guide.md` + `mods-examples/**` + `mods/**` | 2026-11-29 03:45 |
 | M0-S10 | 模块级审计 + 发布产物 | `3ea5b7c` | Director | 3 | r1 FAIL（导入空白页 + 行号错 50%）→ r2 FAIL（文档被我压成一行 + release notes 假修）→ **r3 PASS** | **PASS**（3 轮） | `docs/parity/M0-audit.md` + `M0-S10-evidence.md` + `dist/YueduReader-0.9.0-release.apk` + `releases/v0.9.0.md` | 2026-11-29 13:10 |
+| M0-发布收尾 | 正式包名 + 正式 keystore + MainActivity 关外部拉起 | `c9f305a` | Director | 1 | pending | pending | `dist/YueduReader-1.0.0-release.apk` + `releases/v1.0.0.md` + `keystore/` | 2026-11-29 13:45 |
 | M0-S8 | 体检 + 后台巡检 + 43 源回归台账 | | | | | | | |
 | M0-S9 | 最小 MOD SDK + 示例 MOD | | | | | | | |
 | M0-S10 | 模块级审计（1.7）+ 发布产物 | | | | | | | |

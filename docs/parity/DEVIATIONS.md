@@ -905,3 +905,40 @@ M0-S8（书源健康检查）如果照第一版写「导入修好的书源然后
   3. **反向测试**：注入 `ReaderRoot.kt:57` → FAIL（指出 `AndroidView(` 不含关键词）
 - **教训**：文档里的行号引用**必须能被脚本验证**，否则它比没有更糟
   （读者会以为已核实）。
+
+## DEV-056 已决 —— 包名改正式 + 正式 keystore + MainActivity 关外部拉起
+
+**业主决定（2026-11-29 13:21）：三项全做。**
+
+### 1. 包名改正式
+
+- **改动**：`app/build.gradle` 的 `buildTypes.release` 里移除 `applicationIdSuffix '.release'`
+- **结果**：发布版包名 = `com.ayanami.reader`（与 v0.8.x 一致）
+- **副作用**：`debug` 仍是 `.debug`，两者仍可共存（没冲突）
+
+### 2. 正式 keystore
+
+- **生成**：`keystore/yuedu-reader.jks`
+  - RSA 4096 / validity 10000 天 / alias `yuedu-reader`
+  - DN: `CN=YueduReader, OU=Personal, O=Ayanami, C=CN`
+  - SHA-256: `a33c8d873018e4087ffd7c44ddd5a9fddcd48722617be811fa401a7bff819bd7`
+- **配置**：`keystore/keystore.properties`（storeFile/storePassword/keyAlias/keyPassword）
+- **安全**：`keystore.properties` 与 `*.jks` **都已 gitignore**（`git check-ignore` 验证）
+- **`build.gradle` 读法**：命令行 `-PRELEASE_*` 优先，否则读 properties；
+  **两者都没有时 release 不签名**（产出 `-unsigned.apk`），绝不悄悄回落到 debug key
+
+### ⚠️ 代价：无法覆盖升级 v0.8.x
+
+旧版（v0.8.x）用 Android **debug 证书**签名（SHA-256 `68dd6a61…`）。
+新 keystore 不同 → Android 拒绝覆盖安装，**必须先 `adb uninstall com.ayanami.reader`**。
+卸载会清空 App 数据（书架/书源/进度）。
+
+已在 `releases/v1.0.0.md` 顶部写明升级步骤与备份命令。
+
+### 3. `MainActivity` 不再导出
+
+- **改动**：manifest 里 `android:exported="true"` → `"false"`
+- **实测**：`am start .../MainActivity` → `SecurityException: Permission Denial ... not exported`
+- **不影响内部**：`BridgeScreen` 等**同包**启动不受 exported 限制
+- **守卫**：`verify-verbatim.sh` 加了**计数上限** —— 只允许删 **1 处**
+  `android:exported="true"`。实测多删一处即 FAIL（防将来悄悄关掉别的组件）

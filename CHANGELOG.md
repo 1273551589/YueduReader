@@ -4,6 +4,20 @@
 
 > 每个版本的详细说明见 [releases/](releases/)，或 GitHub Releases 页面。
 
+## [1.0.0] - 2026-11-29
+
+### 变更（发布决策）
+- **包名改正式**：移除 `applicationIdSuffix '.release'`，统一为 `com.ayanami.reader`
+- **正式 keystore**：RSA 4096 / 10000 天，替掉 debug 证书（**升级需先卸载旧版**）
+- **`MainActivity` 不再导出**：`exported=false`，外部 App 拉不起了
+
+### 新增
+- M0 里程碑全量交付（引擎重建 + 五大页面 + 阅读器三态 + MOD 系统 + 书源校验）
+
+### 不兼容变更
+- **签名变更**：从 Android debug 证书换成正式 keystore，**无法覆盖升级 v0.8.x**
+  → 必须 `adb uninstall com.ayanami.reader` 后重装（会清数据，先备份）
+
 ## [0.9.0] - 2026-11-29
 
 ### 新增
