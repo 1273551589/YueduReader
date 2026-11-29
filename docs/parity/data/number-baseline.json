@@ -132,8 +132,8 @@
   }
  },
  "docs/parity/STEP-LEDGER.md": {
-  "digit_count": 1553,
-  "fingerprint": "889a06ccb56a193d",
+  "digit_count": 1565,
+  "fingerprint": "d27d2f116feba664",
   "tokens": {
    "arrow:READABLE=4>8": 2,
    "arrow:TintHelper=58>88": 1,
@@ -1299,6 +1299,25 @@
    "sratio:0/15": 1,
    "sratio:18/51": 1,
    "sratio:8/12/15/22": 1
+  }
+ },
+ "docs/parity/steps/M1-S2-search-evidence.md": {
+  "digit_count": 103,
+  "fingerprint": "abaf53c084ef7785",
+  "tokens": {
+   "bold:0": 1,
+   "bold:19": 1,
+   "count:0条": 2,
+   "count:11条": 2,
+   "count:14条": 1,
+   "count:1条": 1,
+   "count:20条": 1,
+   "count:31条": 1,
+   "count:51条": 2,
+   "ratio:2/3": 1,
+   "ratio:403/404": 1,
+   "sratio:2/3": 1,
+   "sratio:403/404": 1
   }
  }
 }

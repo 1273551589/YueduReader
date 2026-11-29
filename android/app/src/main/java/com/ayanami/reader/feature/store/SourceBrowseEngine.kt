@@ -182,6 +182,169 @@ internal class SourceBrowseEngine {
         }.awaitAll()
     }
 
+    // ---------- 搜索 ----------
+
+    /**
+     * 用某条源搜索关键字。
+     *
+     * ## 与探索是两条独立链路
+     * - 探索走 `exploreUrl` + `ruleExplore`（分类页）
+     * - 搜索走 `searchUrl` + `ruleSearch`（搜索接口）
+     *
+     * 所以「分类能出书但搜索搜不到」完全可能 —— 源的 `ruleSearch` 坏了而已。
+     * 业主反馈「许多书源都搜不到书」就是这条链路的问题。
+     */
+    suspend fun search(
+        sourceUrl: String,
+        key: String,
+        page: Int = 1,
+    ): List<SearchBook> = withContext(Dispatchers.IO) {
+        val src = sourceByUrl(sourceUrl) ?: return@withContext emptyList()
+        if (src.searchUrl.isNullOrBlank()) return@withContext emptyList()
+        runCatching {
+            WebBook.searchBookAwait(src, key, page)
+        }.getOrElse { e ->
+            Log.w(TAG, "search(${src.bookSourceName}, $key) 失败: ${e.javaClass.simpleName}: ${e.message?.take(60)}")
+            emptyList()
+        }
+    }
+
+    /**
+     * 跨源搜索：对每条源并发搜关键词，**边搜边回调**。
+     *
+     * ## 为什么要逐条回调
+     * 51 条源全跑完要 1-2 分钟。如果用 collect 等全部完成，
+     * 用户会盯着空白页等两分钟。逐条回调让结果**一个个出现**，
+     * 先搜到的先显示 —— 这是搜索体验的关键。
+     *
+     * ## 为什么按源分组返回而不是合并
+     * 搜索结果里同一本书可能来自 5 个源。合并后用户无法选择
+     * 「我想要落宅那版」（不同源的正文质量和更新速度差别很大）。
+     * 所以返回 `List<SourceSearchResult>`，由 UI 决定怎么分组。
+     *
+     * @param onResult 每搜完一条源就回调一次（在 IO 线程，UI 侧自行切主线程）
+     */
+    fun searchAll(
+        key: String,
+        r18Enabled: Boolean,
+    ): kotlinx.coroutines.flow.Flow<SourceSearchResult> = kotlinx.coroutines.flow.channelFlow {
+        val keyword = key.trim()
+        if (keyword.isEmpty()) return@channelFlow
+
+        val sources = allSources().filter { entry ->
+            if (!r18Enabled) !isR18Source(entry) else true
+        }
+
+        val sem = Semaphore(MAX_CONCURRENCY)
+        sources.map { entry ->
+            async(Dispatchers.IO) {
+                sem.withPermit {
+                    val src = sourceByUrl(entry.sourceUrl)
+                    val result = if (src == null || src.searchUrl.isNullOrBlank()) {
+                        SourceSearchResult(entry, emptyList(), "无 searchUrl")
+                    } else {
+                        runCatching {
+                            val raw = WebBook.searchBookAwait(src, keyword, 1)
+                            // 关键：过滤掉「错误页被当书名」的脏数据
+                            val clean = SearchSanitizer.filter(raw)
+                            SourceSearchResult(
+                                source = entry,
+                                books = clean,
+                                error = if (clean.isEmpty() && raw.isNotEmpty()) {
+                                    "全是脏数据（${raw.size} 条错误页）"
+                                } else null,
+                            )
+                        }.getOrElse { e ->
+                            SourceSearchResult(
+                                source = entry,
+                                books = emptyList(),
+                                error = friendlyError(e),
+                            )
+                        }
+                    }
+                    send(result)
+                }
+            }
+        }.awaitAll()
+    }
+
+    /** 一条源的搜索结果。 */
+    internal data class SourceSearchResult(
+        val source: SourceEntry,
+        val books: List<SearchBook>,
+        /** null = 正常；非空 = 失败原因（给用户看的） */
+        val error: String? = null,
+    ) {
+        val isOk: Boolean get() = books.isNotEmpty()
+    }
+
+    /**
+     * 把异常翻译成用户能懂的话。
+     *
+     * ## 为什么不能直接显示异常名
+     * `SSLHandshakeException` 对用户没有意义。而且这些多半是
+     * **站点倒闭 / 被墙 / 证书过期**，说清楚比报技术名词有用。
+     */
+    private fun friendlyError(e: Throwable): String {
+        val msg = e.message.orEmpty()
+        return when {
+            e is javax.net.ssl.SSLException || msg.contains("SSL", true) ->
+                "SSL 连接失败（站点证书问题或被拦截）"
+            e is java.net.SocketTimeoutException || msg.contains("timeout", true) ->
+                "连接超时"
+            msg.contains("unexpected end of stream", true) ->
+                "连接被中断（站点可能已失效）"
+            e is java.net.UnknownHostException ->
+                "域名解析失败（站点可能已关闭）"
+            else -> "请求失败：${e.javaClass.simpleName}"
+        }
+    }
+
+    /**
+     * 全量搜索诊断：对每条源跑同一个关键字，记录结果。
+     *
+     * 用来回答「为什么很多源搜不到书」——是修的问题还是源的问题。
+     */
+    suspend fun diagnoseSearch(key: String): List<String> = withContext(Dispatchers.IO) {
+        val sources = allSources()
+        val out = java.util.Collections.synchronizedList(ArrayList<String>())
+        Log.d(TAG, "[SEARCH-DIAG] 关键字「$key」共 ${sources.size} 条源")
+
+        val sem = Semaphore(MAX_CONCURRENCY)
+        coroutineScope {
+            sources.map { entry ->
+                async(Dispatchers.IO) {
+                    sem.withPermit {
+                        val src = sourceByUrl(entry.sourceUrl) ?: return@withPermit
+                        val hasSearchUrl = !src.searchUrl.isNullOrBlank()
+                        val row = runCatching {
+                            if (!hasSearchUrl) {
+                                return@runCatching "无searchUrl|${src.bookSourceName}|0|-"
+                            }
+                            val books = WebBook.searchBookAwait(src, key, 1)
+                            val status = if (books.isEmpty()) "搜到0本" else "有结果"
+                            "$status|${src.bookSourceName}|${books.size}|${books.firstOrNull()?.name ?: "-"}"
+                        }.getOrElse { e ->
+                            "异常|${src.bookSourceName}|0|${e.javaClass.simpleName}: ${e.message?.take(50)}"
+                        }
+                        out.add(row)
+                        Log.d(TAG, "[SEARCH-DIAG] $row")
+                    }
+                }
+            }.awaitAll()
+        }
+        out.sorted()
+    }
+
+    /** 该源是否属于成人源（R18 关闭时整源不展示）。 */
+    internal fun isR18Source(entry: SourceEntry): Boolean {
+        val name = entry.sourceName.lowercase()
+        val group = entry.group.orEmpty().lowercase()
+        return name.contains("🔞") || name.contains("r18") || name.contains("18禁") ||
+            name.contains("成人") || name.contains("po18") ||
+            group.contains("🔞") || group.contains("r18") || group.contains("18禁")
+    }
+
     /** 清掉失效标记（用户点「重试」时用）。 */
     fun forget(sourceUrl: String) {
         knownBroken.remove(sourceUrl)
