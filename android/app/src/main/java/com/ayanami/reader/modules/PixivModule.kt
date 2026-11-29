@@ -20,15 +20,8 @@ internal class PixivModule : FeatureModule {
     override val navTab: NavTab = NavTab(icon = ModuleIcons.Palette, order = 30)
 
     override val routes: List<ModuleRoute> = listOf(
-        ModuleRoute(route = "pixiv/home") { services ->
-            BridgeScreen(
-                title = "Pixiv",
-                subtitle = "Pixiv 模块在 M0-S6 实现（Vue 逻辑逐文件移植到 Kotlin）",
-                description = "Pixiv 模块会把 pixiv-viewer-app 的 Vue 逻辑逐文件移植到 Kotlin",
-                actionLabel = "重新载入",
-                onAction = {},
-                services = services,
-            )
+        ModuleRoute(route = "pixiv/home") {
+            com.ayanami.reader.feature.pixiv.PixivScreen()
         },
     )
 }
