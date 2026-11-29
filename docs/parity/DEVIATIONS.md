@@ -942,3 +942,45 @@ M0-S8（书源健康检查）如果照第一版写「导入修好的书源然后
 - **不影响内部**：`BridgeScreen` 等**同包**启动不受 exported 限制
 - **守卫**：`verify-verbatim.sh` 加了**计数上限** —— 只允许删 **1 处**
   `android:exported="true"`。实测多删一处即 FAIL（防将来悄悄关掉别的组件）
+
+## DEV-060 — v1.0.0 的备份命令在 release 包上跑不通（已修，差点害用户丢数据）
+
+- **我写的**（`releases/v1.0.0.md`）：
+  ```bash
+  adb shell "run-as com.ayanami.reader tar -czf /sdcard/backup.tgz ..."
+  ```
+  放在「卸载会清空数据，若需保留先备份」下面。
+- **实测**：`run-as: package not debuggable: com.ayanami.reader`。
+  release 包 `debuggable=false`，`run-as` **必然失败**。旧 0.8.2 包同样不可调试。
+- **危害**：用户按文档备份 → 命令报错但**不 obvious**（很多人会以为成功了）
+  → 卸载 → **书架/书源/进度永久丢失**。
+  **这比不写备份更糟** —— 给了虚假的安全感。
+- **修法**：改为「在旧版 App 的『我的 → 备份与恢复』里用 WebDAV 上传，再卸载」，
+  并明确警告不要用 `run-as`。
+- **教训**：写运维/升级文档时，**每条命令都要在真实产物上跑一遍**。
+  我在 debug 包上验过的路径，在 release 包上就是不通的。
+
+## DEV-061 — 应用名显示为「Legado」（已修）
+
+- **事实**：`res/values/strings.xml` 的 `app_name` 是 `Legado`，
+  桌面图标下显示上游名字。
+- **修法**：改为「阅读」。
+- **守卫**：`strings.xml` 属于逐字复制范围，加白名单时**配了专用校验** ——
+  差异只允许 `app_name` 一行。实测注入其他改动（如 `privacy_policy`）→ FAIL 并点名。
+
+## DEV-062 — `LegadoActivities.MAIN` 是死代码（已删）
+
+- **事实**：`BridgeScreen.kt` 的 `LegadoActivities.MAIN` 全仓库**零引用**。
+  五个 tab 全部换成自有 Compose 页后，不再有页面桥接 `MainActivity`。
+- **影响**：会误导后来者以为还有桥接；DEV-056 的措辞（「BridgeScreen 等仍能启动」）
+  与代码现状不符。
+- **修法**：删除常量并说明；DEV-056 的措辞已在本条更正。
+
+## DEV-063 — 上游 CI 的 legado.jks 随引擎一并入库（非本项目密钥）
+
+- **事实**：`android/.github/workflows/legado.jks` 被 git 跟踪。
+  这是 **Legado 上游公开 CI 的演示签名**，密码在上游 workflow 里就是公开的。
+- **不构成本项目密钥泄露**（我们的 keystore 在 `keystore/`，已 gitignore）。
+- **风险**：让「仓库里没有 .jks 被跟踪」的直觉断言失效，未来审核可能误判或误用。
+- **处置**：在 `android/.github/workflows/README-jks.txt` 写明它不是本项目签名，
+  并列出本项目真实签名的 SHA-256。

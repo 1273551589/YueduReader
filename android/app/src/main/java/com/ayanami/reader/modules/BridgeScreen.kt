@@ -136,7 +136,8 @@ private fun HostSettingsFooter(services: HostServices) {
  * 这里的条目也跟着少。散落在五个模块里会让「哪些 tab 还在靠引擎」难以盘点。
  */
 object LegadoActivities {
-    const val MAIN = "io.legado.app.ui.main.MainActivity"
+    // M0：MAIN 已删 —— 五个 tab 全部换成自有 Compose 页后，不再有页面桥接 MainActivity。
+    // 引擎内部的 SharedReceiverActivity / WelcomeActivity 仍会拉起它，那是引擎自己的事。
     const val SEARCH = "io.legado.app.ui.book.search.SearchActivity"
     const val CONFIG = "io.legado.app.ui.config.ConfigActivity"
     const val READ = "io.legado.app.ui.book.read.ReadBookActivity"

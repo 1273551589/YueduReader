@@ -24,7 +24,7 @@ err() { echo "FAIL: $*" >&2; errors=$((errors + 1)); }
 [ -d "$REF" ]    || { echo "FAIL: 黄金副本不存在: $REF" >&2; exit 1; }
 [ -d "$TARGET" ] || { echo "FAIL: 目标工程不存在: $TARGET" >&2; exit 1; }
 
-WHITELIST_FILES="app/build.gradle gradle/libs.versions.toml build.gradle settings.gradle app/src/main/AndroidManifest.xml"
+WHITELIST_FILES="app/build.gradle gradle/libs.versions.toml build.gradle settings.gradle app/src/main/AndroidManifest.xml app/src/main/res/values/strings.xml"
 
 # 构建产物 / 本地环境文件 / 第三方凭据：不参与比对。
 # 必须按「路径段」匹配；用 *build* 通配会误伤 app/build.gradle。
@@ -267,6 +267,33 @@ check_build_files_additive_only() {
 check_build_files_additive_only
 
 
+# ---- M0 发布：strings.xml 只允许改 app_name 一行 ----
+# 为什么单独校验：strings.xml 属于「逐字复制」范围，但应用名是发布品牌必须改。
+# 只允许 `app_name` 一行不同 —— 防止有人借机改别的文案（如隐私提示、按钮文字）。
+check_strings_only_app_name() {
+  local f="app/src/main/res/values/strings.xml"
+  local ref="$REF/app/src/main/res/values/strings.xml"
+  if [ ! -f "$TARGET/$f" ]; then return 0; fi
+  if [ ! -f "$ref" ]; then
+    err "$f 在黄金副本里不存在，无法校验"
+    return 0
+  fi
+  local d
+  d=$(diff -u "$ref" "$TARGET/$f" || true)
+  if [ -z "$d" ]; then
+    echo "  OK  $f  与原文一致"
+    return 0
+  fi
+  # 差异行里，除了 app_name 那一行，不许有别的
+  local bad
+  bad=$(printf '%s\n' "$d" | grep -E '^[+-][^+-]' | grep -vE 'app_name' || true)
+  if [ -n "$bad" ]; then
+    err "$f 除 app_name 外还有改动：$bad"
+  else
+    echo "  OK  $f  仅 app_name 不同（品牌名）"
+  fi
+}
+
 # ---- 追加：M0-S5 的 manifest 专用校验 ----
 # manifest 是唯一允许「移动 intent-filter」的文件：MAIN/LAUNCHER 从 WelcomeActivity
 # 移到 HostActivity。除此之外不许有任何改动。
@@ -406,12 +433,15 @@ EOF
 }
 
 check_manifest_moves_launcher_only
+check_strings_only_app_name
 
 # ---- 4. 结论 ----
 echo "total=$total identical=$identical differing=$differing missing=$missing extra=$extra"
 echo ""
-if [ "$errors" -eq 0 ] && [ "$differing" -eq 5 ] && [ "$missing" -eq 0 ] && [ "$extra" -eq 0 ]; then
-  echo "VERDICT: PASS  (逐字一致，偏离仅限白名单 5 个构建/配置文件)"
+# 期望的 differing 数 = 白名单文件数（每个文件最多 1 次）。动态推，避免每加一个白名单都改这里。
+EXPECTED_DIFFERING=$(printf '%s' "$WHITELIST_FILES" | wc -w | tr -d ' ')
+if [ "$errors" -eq 0 ] && [ "$differing" -eq "$EXPECTED_DIFFERING" ] && [ "$missing" -eq 0 ] && [ "$extra" -eq 0 ]; then
+  echo "VERDICT: PASS  (逐字一致，偏离仅限白名单 ${EXPECTED_DIFFERING} 个构建/配置文件)"
   exit 0
 else
   echo "VERDICT: FAIL  (errors=$errors differing=$differing missing=$missing extra=$extra)"
