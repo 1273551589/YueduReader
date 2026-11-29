@@ -26,9 +26,32 @@ def main() -> int:
         return 1
 
     doc = doc_path.read_text(encoding="utf-8")
-    refs = sorted(set(re.findall(r"([A-Za-z]+\.kt):(\d+)", doc)))
+
+    # ★ 先验文档结构：曾经因为一次 `"".join(...)` 把 197 行压成 1 行，
+    # 而当时的校验器毫无感觉（它在巨型单行里照样能搜到引用）。
+    lines_total = doc.count("\n") + 1
+    if lines_total < 20:
+        print(f"FAIL: 文档只有 {lines_total} 行 —— 疑似被压成一行，Markdown 已失效")
+        return 1
+    if "## " not in doc:
+        print("FAIL: 文档里没有二级标题 —— Markdown 结构疑似损坏")
+        return 1
+    if "|" not in doc:
+        print("FAIL: 文档里没有表格 —— 结构疑似损坏")
+        return 1
+
+    # ★ 两种引用形态都要覆盖：
+    #   ① `ReaderRoot.kt:122`（带 .kt）
+    #   ② `SourceRepository:41`（裸类名，不带 .kt —— 文档里大量存在）
+    refs = set()
+    for name, ln in re.findall(r"([A-Za-z]+\.kt):(\d+)", doc):
+        refs.add((name, int(ln)))
+    for name, ln in re.findall(r"(?<![.A-Za-z])([A-Z][A-Za-z]+):(\d+)", doc):
+        # 排除已被 ① 覆盖的（.kt 结尾的类名）
+        if not name.endswith(".kt"):
+            refs.add((name + ".kt", int(ln)))
     if not refs:
-        print("FAIL: 文档里没有任何 `Xxx.kt:NNN` 引用 —— 是不是格式变了？")
+        print("FAIL: 文档里没有任何 `Xxx.kt:NNN` / `Xxx:NNN` 引用")
         return 1
 
     # 每条引用都要求「该行包含某个关键词」，否则只判非空行太弱 ——
@@ -38,14 +61,17 @@ def main() -> int:
         # 显示抽屉的 6 个读点
         "ReaderRoot.kt": "styleState[.]",
         # 阅读器的生效点
-        "ReadActivity.kt": "ReadBookConfig|ReadBook[.]|applyConfig|clearTextChapter|applyReaderTheme",
+        # ReadActivity 里的引用形态很多：配置写回、章节换算、进度跳转、面板快照
+        "ReadActivity.kt": (
+            "ReadBookConfig|ReadBook[.]|applyConfig|clearTextChapter|applyReaderTheme"
+            "|cfg[.]|chapterFraction|styleState|seekToProgress|fun set|private fun applyConfig"
+        ),
         # 书源仓库
         "SourceRepository.kt": "bookSourceDao|fun setEnabled|suspend fun",
     }
 
     bad = []
-    for name, line_s in refs:
-        line = int(line_s)
+    for name, line in sorted(refs):
         hits = list(SRC.rglob(name))
         if not hits:
             bad.append(f"{name}:{line} —— 源文件不存在")

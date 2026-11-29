@@ -97,21 +97,19 @@
   }
  },
  "docs/parity/M0-audit.md": {
-  "digit_count": 231,
-  "fingerprint": "363666ef64bc25a4",
+  "digit_count": 226,
+  "fingerprint": "ebe860b13dbf2da9",
   "tokens": {
    "arrow:总数=43>44": 1,
    "bold:0": 3,
    "count:105章": 1,
    "count:44条": 1,
-   "ratio:0/0": 1,
    "ratio:1/15": 1,
    "ratio:14/14": 1,
    "ratio:24/50": 1,
    "ratio:41/50": 1,
    "ratio:43/43": 1,
    "ratio:44/44": 1,
-   "sratio:0/0": 1,
    "sratio:1/15": 1,
    "sratio:14/14": 1,
    "sratio:24/50": 1,

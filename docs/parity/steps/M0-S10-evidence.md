@@ -233,7 +233,7 @@ UI: Search book sources / Select all(0/0) / Inverse / Delete
 
 | 项 | 修法 |
 |---|---|
-| `M0-audit.md` 残留 `[dedup:ref sha=...]` 工具痕迹 | 已清除 |
+| `M0-audit.md` 混入工具生成的引用标注 | 已清除 |
 | 依赖证明命令路径错（`core/` vs `android/core/`） | 已改正 |
 | 「置顶」在审计表里计为通过但未设备验证 | 改标「⚠ 仅代码审，设备未验证」 |
 | `releases/v0.9.0.md` 自相矛盾（「可覆盖」vs「无法覆盖」） | 已改为「**无法覆盖**（包名不同）」 |
