@@ -55,29 +55,6 @@ class HostActivity : AppCompatActivity() {
     private lateinit var services: HostServicesImpl
 
     /**
-     * 书店数据层自检（M1-S1 的 C5）。
-     *
-     * ## 为什么在启动时跑
-     * 书店 UI 还没做（M1-S3），没有界面可以点。
-     * 这个自检把「真发请求拿书」的结果打进 logcat，
-     * 既能验 C5，也是长期的诊断工具。
-     *
-     * ⚠️ **只在 debug 构建跑** —— release 包里不跑（避免用户数据流量）。
-     */
-    private fun bookstoreSelfTest() {
-        if (!io.legado.app.BuildConfig.DEBUG) return
-        lifecycleScope.launch {
-            runCatching {
-                kotlinx.coroutines.delay(6000)   // 等 init 完成
-                withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    com.ayanami.reader.feature.store.BookstoreEngine(this@HostActivity)
-                        .fieldAvailability(limitSources = 8)
-                }
-            }.onFailure { android.util.Log.e("BookstoreEngine", "[SELFTEST] 崩了", it) }
-        }
-    }
-
-    /**
      * 加载并应用 `filesDir/mods/` 下的所有 MOD。
      *
      * **任何异常都不能拖垮启动** —— 一个坏 MOD 只影响它自己。
@@ -133,7 +110,6 @@ class HostActivity : AppCompatActivity() {
             // 放在隐私门之后 —— MOD 里可能有额外书源，不该在没授权时就读文件。
             applyModsAsync()
             HostInitializer(this).start(lifecycleScope)
-            bookstoreSelfTest()
         }
 
         setContent {

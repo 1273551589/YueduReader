@@ -17,7 +17,24 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * 书店数据层（R-STR-1 / R-STR-5 / R-STR-9）。
+ * 书店跨源聚合数据层（R-STR-1 / R-STR-5 / R-STR-9）。
+ *
+ * ## ⚠️ 当前状态：**未接入 UI**（只有诊断方法在用）
+ * 业主实测后决定走「按源浏览」（[SourceBrowseEngine]）而不是「聚合成一个列表」，
+ * 理由是聚合会去重吃掉单源独有的书，且坏源会被合并掩盖。
+ *
+ * 本类保留的原因：
+ * 1. 跨源去重合并（[StoreBookMerger]）是**独立可用的能力**，
+ *    将来做「全网搜同一本书」或「聚合推荐」时会用到
+ * 2. `exploreSources()` / `categoriesOf()` / `classifyDistribution()` /
+ *    `fieldAvailability()` 是**诊断入口**，M1 的每一次数据结论都靠它们拿到
+ *
+ * 但它**不是主路径**。主路径是 [SourceBrowseEngine]。
+ * M1-S6 审计时已确认这一点并记录在案，不假装它被用着。
+ *
+ * ---
+ *
+ * 原职责说明：
  *
  * ## 职责边界（很重要）
  * 本类**不写 HTTP、不解析 HTML**。全部走引擎：

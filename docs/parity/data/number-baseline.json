@@ -132,8 +132,8 @@
   }
  },
  "docs/parity/STEP-LEDGER.md": {
-  "digit_count": 1619,
-  "fingerprint": "6478a139d7092099",
+  "digit_count": 1634,
+  "fingerprint": "25bc555e8b3184dc",
   "tokens": {
    "arrow:READABLE=4>8": 2,
    "arrow:TintHelper=58>88": 1,
@@ -1338,8 +1338,8 @@
   }
  },
  "docs/parity/steps/M1-S3-evidence.md": {
-  "digit_count": 171,
-  "fingerprint": "7bde882395d6789a",
+  "digit_count": 189,
+  "fingerprint": "04cd225b4f7cc91f",
   "tokens": {
    "bold:0": 1,
    "count:3500字": 1,
@@ -1356,11 +1356,37 @@
   }
  },
  "docs/parity/steps/M1-S5-evidence.md": {
-  "digit_count": 132,
-  "fingerprint": "96ba4cf143b74df0",
+  "digit_count": 130,
+  "fingerprint": "e2fd878c9cd7491b",
   "tokens": {
-   "count:51源": 1,
+   "assign:MAX_FILES=40": 1,
    "count:62条": 1
+  }
+ },
+ "docs/parity/steps/M1-S6-evidence.md": {
+  "digit_count": 189,
+  "fingerprint": "c4d746c5a417c384",
+  "tokens": {
+   "arrow:真机=1>0": 1,
+   "arrow:真机=30>26": 1,
+   "assign:MAX_FILES=40": 1,
+   "bold:0": 4,
+   "count:0条": 1,
+   "count:51条": 1,
+   "count:51源": 3,
+   "count:6秒": 1,
+   "count:8源": 1,
+   "ratio:0/51": 1,
+   "ratio:18/51": 1,
+   "ratio:8/51": 2,
+   "sratio:0/51": 1,
+   "sratio:1 / 1": 1,
+   "sratio:1 / 2": 1,
+   "sratio:1 / 3 / 2": 1,
+   "sratio:18/51": 1,
+   "sratio:5 / 3 / 1": 1,
+   "sratio:8/51": 2,
+   "verdict:PASS@0": 1
   }
  }
 }
