@@ -132,8 +132,8 @@
   }
  },
  "docs/parity/STEP-LEDGER.md": {
-  "digit_count": 1565,
-  "fingerprint": "d27d2f116feba664",
+  "digit_count": 1578,
+  "fingerprint": "31a060784d5fe0fd",
   "tokens": {
    "arrow:READABLE=4>8": 2,
    "arrow:TintHelper=58>88": 1,
@@ -1299,6 +1299,23 @@
    "sratio:0/15": 1,
    "sratio:18/51": 1,
    "sratio:8/12/15/22": 1
+  }
+ },
+ "docs/parity/steps/M1-S2-classifier-evidence.md": {
+  "digit_count": 119,
+  "fingerprint": "a93b9f0989e17b74",
+  "tokens": {
+   "arrow:SCORE=2>1": 1,
+   "arrow:书名权重=3>1": 1,
+   "assign:MIN_SCORE=2": 1,
+   "count:1字": 1,
+   "count:2字": 1,
+   "count:3473次": 1,
+   "count:3字": 1,
+   "ratio:1/3": 1,
+   "ratio:2/3": 1,
+   "sratio:1/3": 1,
+   "sratio:2/3": 1
   }
  },
  "docs/parity/steps/M1-S2-search-evidence.md": {

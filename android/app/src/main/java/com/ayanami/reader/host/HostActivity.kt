@@ -70,14 +70,8 @@ class HostActivity : AppCompatActivity() {
             runCatching {
                 kotlinx.coroutines.delay(6000)   // 等 init 完成
                 withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    val engine = com.ayanami.reader.feature.store.SourceBrowseEngine()
-                    val rows = engine.diagnoseSearch("都市")
-                    val ok = rows.count { it.startsWith("有结果") }
-                    val zero = rows.count { it.startsWith("搜到0本") }
-                    val noUrl = rows.count { it.startsWith("无searchUrl") }
-                    val err = rows.count { it.startsWith("异常") }
-                    android.util.Log.d("SourceBrowse",
-                        "[SEARCH-DIAG] ===== 有结果=$ok 搜到0本=$zero 无searchUrl=$noUrl 异常=$err 共=${rows.size} =====")
+                    com.ayanami.reader.feature.store.BookstoreEngine(this@HostActivity)
+                        .classifyDistribution(limitSources = 6)
                 }
             }.onFailure { android.util.Log.e("BookstoreEngine", "[SELFTEST] 崩了", it) }
         }

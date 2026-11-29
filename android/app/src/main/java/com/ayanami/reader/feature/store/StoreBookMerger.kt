@@ -110,6 +110,9 @@ internal object StoreBookMerger {
         }
 
         val out = ArrayList<StoreBook>(order.size)
+        // 分类器只建一次：它内部持有词典引用 + 关键词缓存，
+        // 每本书都 new 会重复展开词典（3473 本书 × 上百关键词 = 明显浪费）
+        val classifier = BookClassifier(lexicon)
         order.forEach { (_, group) ->
             val first = group.first()
 
@@ -126,9 +129,12 @@ internal object StoreBookMerger {
                 name = first.name,
                 author = first.author,
                 rawKind = group.firstNotNullOfOrNull { it.rawKind?.takeIf(String::isNotBlank) },
-                mainCategory = lexicon.mainCategoryOf(
-                    group.firstNotNullOfOrNull { it.rawKind?.takeIf(String::isNotBlank) },
-                ),
+                // R-CLS-1：综合「kind + 书名 + 简介」加权，不只用源标签
+                mainCategory = classifier.classify(
+                    kind = group.firstNotNullOfOrNull { it.rawKind?.takeIf(String::isNotBlank) },
+                    name = first.name,
+                    intro = group.firstNotNullOfOrNull { it.intro?.takeIf(String::isNotBlank) },
+                ).categoryId,
                 // 元数据补齐：取第一个非空
                 intro = group.firstNotNullOfOrNull { it.intro?.takeIf(String::isNotBlank) },
                 coverUrl = group.firstNotNullOfOrNull { it.coverUrl?.takeIf(String::isNotBlank) },

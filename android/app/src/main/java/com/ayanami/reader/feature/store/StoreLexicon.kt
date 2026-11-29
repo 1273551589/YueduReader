@@ -25,8 +25,8 @@ internal class StoreLexicon(
     private val mainCategories: List<MainCategory>,
     /** R18 子分类：[{id, label, keywords[]}] —— **只在 isAdult 后使用** */
     private val adultSubCategories: List<AdultSubCategory>,
-    /** 高置信度成人词 —— 只有这些能单独把 isAdult 判 true */
-    private val adultStrongKeywords: List<String>,
+    /** 成人词分级（R-CLS-2 的「strong threshold scoring」） */
+    private val adultTiers: AdultTiers,
     /** 整个源被标成这些分组时视为纯 R18 站 */
     private val r18SourceGroups: List<String>,
 ) {
@@ -42,6 +42,46 @@ internal class StoreLexicon(
         val label: String,
         val keywords: List<String>,
     )
+
+    /**
+     * 成人词的三级强度。
+     *
+     * ## 为什么必须分级
+     * 原来只判「有没有命中」，实测会误判：
+     * 《淫雨霏霏》（正常古诗集）里的「淫」→ 被判 R18。
+     *
+     * 分级后：
+     * - **tier3**（3 分）：`18禁` / `肉文` / `r18` —— 单词即定
+     * - **tier2**（2 分）：`淫` / `色情` / `高h` —— 需 2 个命中
+     * - **tier1**（1 分）：`np` / `h` / `肉` —— 需 3 个命中
+     *
+     * 阈值 3 分才判 adult。
+     */
+    internal data class AdultTiers(
+        val tier3: List<String>,
+        val tier2: List<String>,
+        val tier1: List<String>,
+        val threshold: Int,
+    ) {
+        fun scoreOf(text: String): Int {
+            val lower = text.lowercase()
+            var score = 0
+            tier3.forEach { if (it.isNotBlank() && lower.contains(it.lowercase())) score += 3 }
+            tier2.forEach { if (it.isNotBlank() && lower.contains(it.lowercase())) score += 2 }
+            tier1.forEach { if (it.isNotBlank() && lower.contains(it.lowercase())) score += 1 }
+            return score
+        }
+
+        /** 命中细节（测试/诊断用）。 */
+        fun hits(text: String): List<Pair<String, Int>> {
+            val lower = text.lowercase()
+            val out = ArrayList<Pair<String, Int>>()
+            tier3.forEach { if (it.isNotBlank() && lower.contains(it.lowercase())) out.add(it to 3) }
+            tier2.forEach { if (it.isNotBlank() && lower.contains(it.lowercase())) out.add(it to 2) }
+            tier1.forEach { if (it.isNotBlank() && lower.contains(it.lowercase())) out.add(it to 1) }
+            return out
+        }
+    }
 
     companion object {
         const val ASSET_PATH = "store/category-lexicon.json"
@@ -76,9 +116,15 @@ internal class StoreLexicon(
                         keywords = o.optJSONArray("keywords").toStringList(),
                     )
                 },
-                adultStrongKeywords = root.optJSONObject("adultStrongKeywords")
-                    ?.optJSONArray("keywords").toStringList()
-                    .ifEmpty { DEFAULT_ADULT_STRONG },
+                adultTiers = root.optJSONObject("adultStrongKeywords")?.let { obj ->
+                    AdultTiers(
+                        tier3 = obj.optJSONArray("tier3").toStringList()
+                            .ifEmpty { DEFAULT_TIER3 },
+                        tier2 = obj.optJSONArray("tier2").toStringList(),
+                        tier1 = obj.optJSONArray("tier1").toStringList(),
+                        threshold = obj.optInt("strongThreshold", 3),
+                    )
+                } ?: AdultTiers(DEFAULT_TIER3, emptyList(), emptyList(), 3),
                 r18SourceGroups = root.optJSONObject("r18SourceGroups")
                     ?.optJSONArray("groups").toStringList()
                     .ifEmpty { DEFAULT_R18_GROUPS },
@@ -90,11 +136,12 @@ internal class StoreLexicon(
             mainCategories = emptyList(),
             adultSubCategories = emptyList(),
             // 降级时**连成人词也为空** —— 宁可不判，不可错判
-            adultStrongKeywords = emptyList(),
+            adultTiers = AdultTiers(emptyList(), emptyList(), emptyList(), 3),
             r18SourceGroups = emptyList(),
         )
 
-        private val DEFAULT_ADULT_STRONG = listOf("成人", "18禁", "r18", "h文", "肉文", "色情")
+        /** 词典缺失 tier 结构时的兜底（只用最强的一档） */
+        private val DEFAULT_TIER3 = listOf("18禁", "r18", "肉文", "h文")
         private val DEFAULT_R18_GROUPS = listOf("🔞中文R18", "R18", "18禁")
     }
 
@@ -121,6 +168,26 @@ internal class StoreLexicon(
         }
         return "other"
     }
+
+    /**
+     * 所有 (主分类 id, 关键词) 对，供 [BookClassifier] 做加权匹配。
+     *
+     * **缓存**：词典不变就不重复展开。分类调用很频繁（每本书 3 个字段 ×
+     * 上百个关键词），每次重新 flatMap 会白白产生垃圾。
+     */
+    fun allKeywordPairs(): List<Pair<String, String>> = keywordPairsCache ?: run {
+        val built = ArrayList<Pair<String, String>>(128)
+        mainCategories.forEach { cat ->
+            if (cat.id == "other") return@forEach
+            cat.keywords.forEach { kw ->
+                if (kw.isNotBlank()) built.add(cat.id to kw)
+            }
+        }
+        keywordPairsCache = built
+        built
+    }
+
+    private var keywordPairsCache: List<Pair<String, String>>? = null
 
     fun labelOf(categoryId: String): String =
         mainCategories.firstOrNull { it.id == categoryId }?.label ?: "其他"
@@ -155,12 +222,35 @@ internal class StoreLexicon(
             val g = sourceGroups.orEmpty()
             if (r18SourceGroups.any { g.contains(it, ignoreCase = true) }) return true
         }
-        // 路径 2：高置信度词（标题权重 > 简介）
-        val text = (name + "\n" + intro.orEmpty() + "\n" + sourceKind.orEmpty()).lowercase()
-        return adultStrongKeywords.any { kw ->
-            kw.isNotBlank() && text.contains(kw.lowercase())
-        }
+        // 路径 2：分级评分达阈值
+        //
+        // 书名权重 ×2：书名是作者自己起的，「肉文」出现在书名里
+        // 比出现在简介里可信得多。
+        val nameScore = adultTiers.scoreOf(name) * 2
+        val otherScore = adultTiers.scoreOf(intro.orEmpty()) + adultTiers.scoreOf(sourceKind.orEmpty())
+        return (nameScore + otherScore) >= adultTiers.threshold
     }
+
+    /**
+     * 成人评分（诊断/测试用）—— 给出总分与命中细节。
+     *
+     * 与 [isAdult] 用**同一套算法**，所以测试可以断言「多少分被判成人」，
+     * 而不是只能断言是非。
+     */
+    internal fun adultScore(
+        name: String,
+        intro: String? = null,
+        sourceKind: String? = null,
+    ): Pair<Int, List<Pair<String, Int>>> {
+        val nameScore = adultTiers.scoreOf(name) * 2
+        val otherScore = adultTiers.scoreOf(intro.orEmpty()) + adultTiers.scoreOf(sourceKind.orEmpty())
+        val hits = adultTiers.hits(name).map { (k, w) -> k to w * 2 } +
+            adultTiers.hits(intro.orEmpty()) + adultTiers.hits(sourceKind.orEmpty())
+        return (nameScore + otherScore) to hits
+    }
+
+    /** 判定阈值（R-CLS-2 的 strongThreshold）。 */
+    internal fun adultThreshold(): Int = adultTiers.threshold
 
     /**
      * R18 子分类（**调用前必须已确认 isAdult == true**）。

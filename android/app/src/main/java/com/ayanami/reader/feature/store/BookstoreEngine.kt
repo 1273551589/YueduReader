@@ -399,6 +399,69 @@ internal class BookstoreEngine(
             line
         }
 
+    /**
+     * 分类效果诊断：拿真实书，跑 [BookClassifier]，输出分类分布。
+     *
+     * ## 为什么需要
+     * 之前 `mainCategoryOf` 只用源 kind 做单字段 match，实测 3473 本里
+     * 绝大多数落进 `other`（因为源 kind 填的是「精品」「推荐」这种运营词）。
+     * 换 [BookClassifier] 后必须**用真实数据验证分布真的改善了**，
+     * 不能只靠单测。
+     */
+    suspend fun classifyDistribution(limitSources: Int = 6): String =
+        withContext(Dispatchers.IO) {
+            val sources = exploreSources()
+            val classifier = BookClassifier(lexicon)
+            val dist = java.util.concurrent.ConcurrentHashMap<String, Int>()
+            val oldDist = java.util.concurrent.ConcurrentHashMap<String, Int>()
+            val samples = java.util.concurrent.ConcurrentHashMap<String, String>()
+            val total = java.util.concurrent.atomic.AtomicInteger(0)
+
+            val sem = Semaphore(MAX_CONCURRENCY)
+            coroutineScope {
+                sources.take(limitSources).map { src ->
+                    async(Dispatchers.IO) {
+                        sem.withPermit {
+                            val cats = categoriesOf(src)
+                            cat@ for (cat in cats.take(2)) {
+                                val raws = loadPage(src, cat.url, 1)
+                                if (raws.isEmpty()) continue@cat
+                                raws.forEach { raw ->
+                                    val r = classifier.classify(raw.rawKind, raw.name, raw.intro)
+                                    dist.merge(r.categoryId, 1, Int::plus)
+                                    oldDist.merge(lexicon.mainCategoryOf(raw.rawKind), 1, Int::plus)
+                                    if (samples.size < 6) {
+                                        samples[r.categoryId] = raw.name
+                                    }
+                                    total.incrementAndGet()
+                                }
+                            }
+                        }
+                    }
+                }.awaitAll()
+            }
+
+            val sb = StringBuilder()
+            sb.append("[CLASSIFY] 样本 $total 本\n")
+            sb.append("[CLASSIFY] 旧（只用 kind）：")
+            oldDist.entries.sortedByDescending { it.value }.take(6).forEach {
+                sb.append("${it.key}=${it.value} ")
+            }
+            sb.append("\n[CLASSIFY] 新（kind+书名+简介加权）：")
+            dist.entries.sortedByDescending { it.value }.take(8).forEach {
+                sb.append("${it.key}=${it.value} ")
+            }
+            samples.forEach { (k, v) -> sb.append("\n[CLASSIFY]   $k ← 《$v》") }
+            val oldOther = oldDist["other"] ?: 0
+            val newOther = dist["other"] ?: 0
+            sb.append("\n[CLASSIFY] other 占比：旧 ${pct(oldOther, total.get())} → 新 ${pct(newOther, total.get())}")
+            Log.d(TAG, sb.toString())
+            sb.toString()
+        }
+
+    private fun pct(n: Int, total: Int): String =
+        if (total == 0) "0%" else "${n * 100 / total}%"
+
     /** 供测试/诊断：当前词典是否降级。 */
     internal fun lexiconIsDegraded(): Boolean =
         lexicon.allMainCategories().isEmpty()

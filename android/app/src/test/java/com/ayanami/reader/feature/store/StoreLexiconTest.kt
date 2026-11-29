@@ -87,6 +87,65 @@ class StoreLexiconTest {
         assertFalse(adult(name = "都市重生", intro = "重来一世，我要活得精彩"))
     }
 
+    // ---------- R-CLS-2 的分级评分（强阈值） ----------
+
+    @Test
+    fun singleWeakWordDoesNotTriggerAdult() {
+        // 「淫」是 tier2（2 分），书名权重 ×2 = 4 ≥ 3 —— 会触发。
+        // 但「np」是 tier1（1 分），书名 ×2 = 2 < 3 —— 不该触发。
+        assertFalse(
+            "「np」单字不该触发 adult（tier1 权重不足）",
+            adult(name = "np 故事"),
+        )
+    }
+
+    @Test
+    fun tier3WordAloneTriggersAdult() {
+        // tier3 单词即定：书名 3 分 ×2 = 6 ≥ 3
+        assertTrue(adult(name = "肉文合集"))
+        assertTrue(adult(name = "R18 作品"))
+    }
+
+    @Test
+    fun introWeakWordsAccumulateButNeedEnough() {
+        // 简介里一个 tier2 词只有 2 分 < 3，不够
+        assertFalse(adult(name = "普通书名", intro = "有点色情的情节"))
+        // 但两个 tier2 词 = 4 分 ≥ 3，够了
+        assertTrue(adult(name = "普通书名", intro = "色情又淫荡的故事"))
+    }
+
+    @Test
+    fun scoreIsExposedForDiagnosis() {
+        val (score, hits) = lexicon.adultScore(name = "肉文合集", intro = null)
+        assertTrue("书名里的 tier3 词应给出高分", score >= lexicon.adultThreshold())
+        assertTrue("应能列出命中细节", hits.any { it.first.contains("肉文") })
+    }
+
+    @Test
+    fun nameWeighsMoreThanIntro() {
+        // ★ 这条是为了真正测到「书名 ×2」而写的。
+        //
+        // 用 tier1 词（各 1 分）做对照：
+        //   - 书名里 2 个 tier1 词：2 × 2 = 4 分 ≥ 3 → 成人
+        //   - 简介里 2 个 tier1 词：2 × 1 = 2 分 < 3 → 不是
+        //
+        // 如果去掉书名 ×2，第一条会掉到 2 分，测试就该红。
+        assertTrue(
+            "书名里 2 个 tier1 词应够阈值（因为书名权重 ×2）",
+            adult(name = "np h 的故事"),
+        )
+        assertFalse(
+            "同样的词放在简介里就不够（简介不加权）",
+            adult(name = "普通书名", intro = "np h 的故事"),
+        )
+    }
+
+    @Test
+    fun thresholdIsThree() {
+        // R-CLS-2 的 strongThreshold，改了要同步改测试
+        assertEquals(3, lexicon.adultThreshold())
+    }
+
     // ---------- R-CLS-3 的子分类（只在 adult 后使用） ----------
 
     @Test
