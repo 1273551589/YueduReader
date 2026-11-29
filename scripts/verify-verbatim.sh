@@ -28,7 +28,7 @@ err() { echo "FAIL: $*" >&2; errors=$((errors + 1)); }
 # 引擎的 7 处 startForeground 是两参数版本，服务会被 Stop FGS timeout 杀掉。
 # 这是**唯一一处有意修改引擎**，逐文件具名放行（不用通配符，避免掩盖别的问题）。
 # 详见 docs/parity/DEVIATIONS.md 的 DEV-001。
-DEVIATION_001_FILES="app/src/main/java/io/legado/app/service/CacheBookService.kt app/src/main/java/io/legado/app/service/ExportBookService.kt app/src/main/java/io/legado/app/service/DownloadService.kt app/src/main/java/io/legado/app/service/VideoPlayService.kt app/src/main/java/io/legado/app/service/WebService.kt app/src/main/java/io/legado/app/service/BaseReadAloudService.kt"
+DEVIATION_001_FILES="app/src/main/java/io/legado/app/service/CacheBookService.kt app/src/main/java/io/legado/app/service/ExportBookService.kt app/src/main/java/io/legado/app/service/DownloadService.kt app/src/main/java/io/legado/app/service/VideoPlayService.kt app/src/main/java/io/legado/app/service/WebService.kt app/src/main/java/io/legado/app/service/BaseReadAloudService.kt app/src/main/java/io/legado/app/service/McpService.kt"
 
 WHITELIST_FILES="app/build.gradle gradle/libs.versions.toml build.gradle settings.gradle app/src/main/AndroidManifest.xml app/src/main/res/values/strings.xml $DEVIATION_001_FILES"
 
