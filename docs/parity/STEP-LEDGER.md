@@ -53,6 +53,7 @@
 | M1-S6 | 模块审计 + 发布 v1.0.0-alpha.2 | `a73303c` | Director | 1 | pending | pending | `docs/parity/steps/M1-S6-evidence.md` | 2026-11-29 23:00 |
 | M2 | MOD 引擎（6 槽全接）+ Mod Studio + 3 示例 MOD | `94024e9` | Director | 1 | pending | pending | `docs/parity/steps/M2-evidence.md` + `feature/mods/ModStudioScreen.kt` + `mods/ModSlots.kt` | 2026-11-29 23:40 |
 | M3 | Pixiv 框架（数据源受阻，需登录） | `c311470` | Director | 1 | pending | pending | `docs/parity/steps/M3-evidence.md` + `feature/pixiv/**` | 2026-11-30 02:20 |
+| M4 | 下载/导出/备份/书源编辑器接线（复用引擎） | `242aa8a` | Director | 1 | pending | pending | `docs/parity/steps/M4-evidence.md` + `feature/download/BookActions.kt` | 2026-11-30 02:40 |
 | M0-S8 | 体检 + 后台巡检 + 43 源回归台账 | | | | | | | |
 | M0-S9 | 最小 MOD SDK + 示例 MOD | | | | | | | |
 | M0-S10 | 模块级审计（1.7）+ 发布产物 | | | | | | | |

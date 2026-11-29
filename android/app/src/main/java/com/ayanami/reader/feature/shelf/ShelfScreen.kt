@@ -609,7 +609,72 @@ private fun BookMenuHost(
                 )
             },
         )
+        HorizontalDivider()
+        // M4-S1：下载（复用引擎 CacheBookService，带前台通知/续传/跳过已缓存）
+        DropdownMenuItem(
+            text = { Text("下载全部章节") },
+            onClick = {
+                onDismiss()
+                val ok = com.ayanami.reader.feature.download.BookActions
+                    .download(context, target.bookUrl)
+                toast(context, if (ok) "已开始下载（后台进行）" else "下载启动失败")
+            },
+        )
+        // M4-S2：导出 TXT（EPUB 见下方二级菜单的简化处理）
+        DropdownMenuItem(
+            text = { Text("导出 TXT") },
+            onClick = {
+                onDismiss()
+                scope.launch {
+                    val path = com.ayanami.reader.feature.download.BookActions
+                        .defaultExportPath(
+                            context,
+                            target.name,
+                            com.ayanami.reader.feature.download.BookActions.ExportType.Txt,
+                        )
+                    val ok = com.ayanami.reader.feature.download.BookActions.export(
+                        context,
+                        target.bookUrl,
+                        path,
+                        com.ayanami.reader.feature.download.BookActions.ExportType.Txt,
+                    )
+                    toast(
+                        context,
+                        if (ok) "开始导出，完成后在 文件/export 目录" else "导出启动失败",
+                    )
+                }
+            },
+        )
+        DropdownMenuItem(
+            text = { Text("导出 EPUB") },
+            onClick = {
+                onDismiss()
+                scope.launch {
+                    val path = com.ayanami.reader.feature.download.BookActions
+                        .defaultExportPath(
+                            context,
+                            target.name,
+                            com.ayanami.reader.feature.download.BookActions.ExportType.Epub,
+                        )
+                    val ok = com.ayanami.reader.feature.download.BookActions.export(
+                        context,
+                        target.bookUrl,
+                        path,
+                        com.ayanami.reader.feature.download.BookActions.ExportType.Epub,
+                    )
+                    toast(
+                        context,
+                        if (ok) "开始导出 EPUB" else "导出启动失败",
+                    )
+                }
+            },
+        )
     }
+}
+
+/** 轻提示（Android 原生 Toast，避免引入 snackbar 宿主）。 */
+private fun toast(context: android.content.Context, msg: String) {
+    android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
 }
 
 // ---------------------------------------------------------------- 封面
