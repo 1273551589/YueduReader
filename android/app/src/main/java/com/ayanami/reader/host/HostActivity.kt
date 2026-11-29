@@ -71,9 +71,7 @@ class HostActivity : AppCompatActivity() {
                 kotlinx.coroutines.delay(6000)   // 等 init 完成
                 withContext(kotlinx.coroutines.Dispatchers.IO) {
                     val engine = com.ayanami.reader.feature.store.BookstoreEngine(this@HostActivity)
-                    // 定向测「活着的源」，避开域名过期的干扰
-                    engine.selfTestFor("永远的神", r18Enabled = true)
-                    engine.selfTestFor("落宅", r18Enabled = true)
+                    engine.deepLoad(pages = 3, r18Enabled = true)
                 }
             }.onFailure { android.util.Log.e("BookstoreEngine", "[SELFTEST] 崩了", it) }
         }

@@ -1,5 +1,31 @@
 package com.ayanami.reader.modules
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.ayanami.reader.feature.store.SourceBrowseEngine
+import com.ayanami.reader.feature.store.SourceBrowseScreen
+import com.ayanami.reader.feature.store.StorePrefs
 import com.ayanami.reader.modsdk.FeatureModule
 import com.ayanami.reader.modsdk.ModuleRoute
 import com.ayanami.reader.modsdk.NavTab
@@ -7,9 +33,21 @@ import com.ayanami.reader.modsdk.NavTab
 /**
  * 书城模块。
  *
- * M0-S5 阶段：只交付**导航占位**，页面内容是 M0-S6 的任务。
- * 这里刻意不桥接 Legado —— 书城/Pixiv 是 Legado 没有的东西，
- * 用一个「待实现」占位比跳到一个不相干的引擎页面更诚实。
+ * ## 形态（M1-S3 起）
+ * **Legado 式「按源浏览」**，不是跨源聚合列表。
+ *
+ * ```
+ * 书源（成书源 / 爱丽丝书屋 / PO18全书 …）
+ *   └─ 分类（玄幻 / 都市 / 穿越 …）
+ *        └─ 书（封面 / 书名 / 作者 / 简介，滚到底自动翻页）
+ * ```
+ *
+ * ### 为什么要换掉聚合式
+ * 业主实测后指出：Legado 里这些源明明能出书，聚合界面却只看到少数几本。
+ * 原因：① 聚合会去重，单源独有的书被吃掉；② 某个源坏了会被合并掩盖。
+ * 按源浏览则**每个源的状态都可见**，坏源会明确标出来。
+ *
+ * 实测数据（`deepLoad(pages=3)`）：**18/51 源可用，去重后 3473 本**。
  */
 internal class StoreModule : FeatureModule {
 
@@ -21,14 +59,83 @@ internal class StoreModule : FeatureModule {
 
     override val routes: List<ModuleRoute> = listOf(
         ModuleRoute(route = "store/home") { services ->
-            BridgeScreen(
-                title = "书城",
-                subtitle = "书城页在 M0-S6 实现；此处先占位，底栏与导航已打通",
-                description = "书城页会按 Legado 的发现页 / 分类体系重建为 Compose 页面",
-                actionLabel = "重新载入",
-                onAction = {},
-                services = services,
-            )
+            StoreHome(services)
         },
     )
+}
+
+/**
+ * 书城首页：源列表 + 顶部 R18 开关。
+ *
+ * R18 开关放在首页顶部而不是设置里 —— 这个开关**直接决定看到什么**，
+ * 藏在三层设置里用户找不到。而且它要能一眼看出当前状态。
+ */
+@Composable
+private fun StoreHome(services: com.ayanami.reader.modsdk.HostServices) {
+    val context = LocalContext.current
+    val prefs = remember { StorePrefs(context) }
+    val engine = remember { SourceBrowseEngine() }
+    var r18 by remember { mutableStateOf(prefs.r18Enabled) }
+
+    Column(Modifier.fillMaxSize()) {
+        R18Bar(
+            enabled = r18,
+            onToggle = {
+                r18 = !r18
+                prefs.r18Enabled = r18
+            },
+        )
+        SourceBrowseScreen(
+            engine = engine,
+            r18Enabled = r18,
+            onOpenBook = { book ->
+                // 打开引擎的书籍详情页 —— 复用 Legado 已有的详情/目录/正文链路，
+                // 不重复实现（阅读器本身是 M0 交付的引擎页面）。
+                services.openStoreBook(
+                    name = book.name,
+                    author = book.author,
+                    bookUrl = book.bookUrl,
+                    origin = book.origin,
+                    originName = book.originName,
+                    coverUrl = book.coverUrl,
+                    intro = book.intro,
+                    kind = book.kind,
+                    tocUrl = book.tocUrl,
+                    latestChapterTitle = book.latestChapterTitle,
+                )
+            },
+        )
+    }
+}
+
+@Composable
+private fun R18Bar(enabled: Boolean, onToggle: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = if (enabled) "成人内容：已显示" else "成人内容：已隐藏",
+            style = MaterialTheme.typography.bodySmall,
+            color = scheme.onSurfaceVariant,
+        )
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(if (enabled) scheme.primary else scheme.surfaceVariant)
+                .clickable(onClick = onToggle)
+                .padding(horizontal = 14.dp, vertical = 6.dp),
+        ) {
+            Text(
+                text = if (enabled) "R18 开" else "R18 关",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Medium,
+                color = if (enabled) scheme.onPrimary else scheme.onSurfaceVariant,
+            )
+        }
+    }
 }

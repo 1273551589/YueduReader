@@ -43,6 +43,73 @@ internal class HostServicesImpl(
      */
     private val settingsRevision = mutableStateOf(0)
 
+    /**
+     * 打开书城里点的一本书。
+     *
+     * ## 为什么不能直接跳 BookInfoActivity
+     * 引擎的 `BookInfoViewModel.upBook(intent)` 只读 `name` / `author` 两个 extra，
+     * 然后 `appDb.bookDao.getBook(name, author)` —— **书不存在就什么都不显示**。
+     * 书城里的书还没入库，所以必须先 upsert 再跳。
+     *
+     * ## 为什么用 `bookInfoRules` 而不是直接 `toBook()`
+     * 书城拿到的只有列表页的信息（书名/作者/封面/简介/书页 URL），
+     * 没有 `tocUrl`。引擎的详情页会自己补全：
+     * `if (book.tocUrl.isEmpty() && !book.isLocal) loadBookInfo(...)`。
+     * 所以这里 `tocUrl` 留空即可，详情页会去请求。
+     */
+    override fun openStoreBook(
+        name: String,
+        author: String,
+        bookUrl: String,
+        origin: String,
+        originName: String,
+        coverUrl: String?,
+        intro: String?,
+        kind: String?,
+        tocUrl: String,
+        latestChapterTitle: String?,
+    ): Boolean {
+        if (name.isBlank() || bookUrl.isBlank()) return false
+        return runCatching {
+            val book = io.legado.app.data.entities.Book(
+                name = name,
+                author = author,
+                bookUrl = bookUrl,
+                origin = origin,
+                originName = originName,
+                coverUrl = coverUrl,
+                intro = intro,
+                kind = kind,
+                tocUrl = tocUrl,
+                latestChapterTitle = latestChapterTitle,
+            )
+            // 注：Book 实体没有「是否在书架」字段 —— 书架由 BookGroup 关联决定。
+            // 所以这里插入只建「书」记录，**不会**出现在书架里，
+            // 用户点「加入书架」时引擎才会把它挂进分组。这正是想要的行为。
+            // upsert：已有同 bookUrl 的记录就更新元数据，避免重复
+            val exist = appDb.bookDao.getBook(bookUrl)
+            if (exist == null) {
+                appDb.bookDao.insert(book)
+            } else {
+                appDb.bookDao.update(
+                    exist.copy(
+                        coverUrl = coverUrl ?: exist.coverUrl,
+                        intro = intro ?: exist.intro,
+                        latestChapterTitle = latestChapterTitle ?: exist.latestChapterTitle,
+                    ),
+                )
+            }
+            // 引擎详情页按 name + author 查，两条路都通
+            openLegadoActivity(
+                "io.legado.app.ui.book.info.BookInfoActivity",
+                Bundle().apply {
+                    putString("name", name)
+                    putString("author", author)
+                },
+            )
+        }.getOrDefault(false)
+    }
+
     override fun openLegadoActivity(className: String, args: Bundle?): Boolean {
         val intent = Intent().apply {
             component = ComponentName(activity.packageName, className)

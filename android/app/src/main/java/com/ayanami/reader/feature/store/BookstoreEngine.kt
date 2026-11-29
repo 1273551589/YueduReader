@@ -292,6 +292,113 @@ internal class BookstoreEngine(
             sb.toString()
         }
 
+    /**
+     * 全量诊断：把**每一条**探索源都真跑一遍，记录它停在哪一步。
+     *
+     * ## 为什么要这个
+     * 之前用 curl 脚本探「源活不活」得到「51 条只有 3 条可用」，
+     * 但那个脚本只解析出 7 个 URL（其余是 `@js:` 格式被跳过）——
+     * **结论是无效的**。业主指出 Legado 里这些源明明能出书。
+     *
+     * 正确做法：不猜域名活不活，直接让引擎走完整的
+     * 「exploreKinds() → exploreBookAwait()」，看每一步的真实结果。
+     *
+     * @return 每条源一行：`类别|源名|分类数|已有书数|首个成功分类|备注`
+     */
+    suspend fun diagnoseAll(maxPerSource: Int = 2): List<String> = withContext(Dispatchers.IO) {
+        val sources = exploreSources()
+        val out = java.util.Collections.synchronizedList(ArrayList<String>())
+        Log.d(TAG, "[DIAG] 开始全量诊断，共 ${sources.size} 条源")
+
+        val sem = Semaphore(MAX_CONCURRENCY)
+        coroutineScope {
+            sources.map { src ->
+                async(Dispatchers.IO) {
+                    sem.withPermit {
+                        val row = runCatching {
+                            val cats = categoriesOf(src)
+                            if (cats.isEmpty()) {
+                                return@runCatching "无分类|${src.bookSourceName}|0|0|-|exploreKinds 返回空"
+                            }
+                            // 试前 maxPerSource 个分类，记录第一个出书的
+                            var okCat = "-"
+                            var books = 0
+                            val tried = ArrayList<String>()
+                            for (cat in cats.take(maxPerSource)) {
+                                val raws = loadPage(src, cat.url, 1)
+                                tried.add("${cat.title}:${raws.size}")
+                                if (raws.isNotEmpty()) {
+                                    okCat = cat.title
+                                    books = raws.size
+                                    break
+                                }
+                            }
+                            val status = if (books > 0) "有书" else "无书"
+                            "$status|${src.bookSourceName}|${cats.size}|$books|$okCat|${tried.joinToString(",")}"
+                        }.getOrElse { e ->
+                            "异常|${src.bookSourceName}|0|0|-|${e.javaClass.simpleName}: ${e.message?.take(40)}"
+                        }
+                        out.add(row)
+                        Log.d(TAG, "[DIAG] $row")
+                    }
+                }
+            }.awaitAll()
+        }
+        out.sorted()
+    }
+
+    /**
+     * 深翻页验证：对**每个有书的源**，取它所有分类，每个分类翻 [pages] 页，
+     * 统计能拿到多少**不同的**书。
+     *
+     * 这是 R-STR-9「8 源 114 本 → 远超」的真实验证，
+     * 也是业主要的「像 Legado 那样从分类里读书」的完整路径。
+     */
+    suspend fun deepLoad(pages: Int = 3, r18Enabled: Boolean = true): String =
+        withContext(Dispatchers.IO) {
+            val sources = exploreSources()
+            val allRaw = java.util.Collections.synchronizedList(ArrayList<StoreBookMerger.Raw>())
+            val okSources = java.util.concurrent.atomic.AtomicInteger(0)
+            val catCount = java.util.concurrent.atomic.AtomicInteger(0)
+            val reqCount = java.util.concurrent.atomic.AtomicInteger(0)
+
+            val sem = Semaphore(MAX_CONCURRENCY)
+            coroutineScope {
+                sources.map { src ->
+                    async(Dispatchers.IO) {
+                        sem.withPermit {
+                            val cats = categoriesOf(src)
+                            if (cats.isEmpty()) return@withPermit
+                            var srcGot = 0
+                            // 每个源最多试 6 个分类 × pages 页
+                            for (cat in cats.take(6)) {
+                                var catGot = 0
+                                for (pg in 1..pages) {
+                                    val raws = loadPage(src, cat.url, pg)
+                                    reqCount.incrementAndGet()
+                                    if (raws.isEmpty()) break
+                                    allRaw.addAll(raws)
+                                    catGot += raws.size
+                                    srcGot += raws.size
+                                }
+                                if (catGot > 0) catCount.incrementAndGet()
+                            }
+                            if (srcGot > 0) {
+                                okSources.incrementAndGet()
+                                Log.d(TAG, "[DEEP] ✓「${src.bookSourceName}」${srcGot} 本")
+                            }
+                        }
+                    }
+                }.awaitAll()
+            }
+
+            val merged = StoreBookMerger.merge(allRaw, lexicon, r18Enabled)
+            val line = "[DEEP] ===== 源=${okSources.get()}/${sources.size} 分类=${catCount.get()} 请求=${reqCount.get()} " +
+                "raw=${allRaw.size} 去重后=${merged.size} (R18=$r18Enabled) ====="
+            Log.d(TAG, line)
+            line
+        }
+
     /** 供测试/诊断：当前词典是否降级。 */
     internal fun lexiconIsDegraded(): Boolean =
         lexicon.allMainCategories().isEmpty()

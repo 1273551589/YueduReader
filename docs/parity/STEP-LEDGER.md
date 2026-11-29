@@ -44,6 +44,7 @@
 | M0-S10 | 模块级审计 + 发布产物 | `3ea5b7c` | Director | 3 | r1 FAIL（导入空白页 + 行号错 50%）→ r2 FAIL（文档被我压成一行 + release notes 假修）→ **r3 PASS** | **PASS**（3 轮） | `docs/parity/M0-audit.md` + `M0-S10-evidence.md` + `dist/YueduReader-0.9.0-release.apk` + `releases/v0.9.0.md` | 2026-11-29 13:10 |
 | M0-发布收尾 | 正式包名 + 正式 keystore + MainActivity 关外部拉起 + 品牌名 | `c9f305a` | Director | 2 | reviewer-m0-release-2026-11-29-a（CONDITIONAL-PASS：备份命令在 release 包上跑不通）→ 全修 | **PASS** | `dist/YueduReader-1.0.0-release.apk` + `releases/v1.0.0.md` + `keystore/` | 2026-11-29 14:15 |
 | M1-S1 | BookstoreEngine 数据层 | `c76cdeb` | Director | 1 | pending | pending | `docs/parity/steps/M1-S1-evidence.md` + `feature/store/**` + `assets/store/category-lexicon.json` | 2026-11-29 17:05 |
+| M1-S1b | 纠正源可用率 + Legado 式按源浏览 | `137540f` | Director | 1 | pending | pending | `docs/parity/steps/M1-S1b-evidence.md` + `feature/store/SourceBrowse*` + `StorePrefs` | 2026-11-29 19:50 |
 | M0-S8 | 体检 + 后台巡检 + 43 源回归台账 | | | | | | | |
 | M0-S9 | 最小 MOD SDK + 示例 MOD | | | | | | | |
 | M0-S10 | 模块级审计（1.7）+ 发布产物 | | | | | | | |

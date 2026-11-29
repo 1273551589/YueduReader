@@ -37,6 +37,31 @@ interface HostServices {
     /** 是否在书架里。 */
     fun isInBookshelf(bookUrl: String): Boolean
 
+    /**
+     * 打开一本「书城/发现页」里看到的书（进详情页）。
+     *
+     * ## 为什么需要单独一个方法
+     * [openLegadoActivity] 只能跳页面，而引擎的 `BookInfoActivity`
+     * 要求书**已经在数据库里**（它按 `name + author` 查）。
+     * 书城里点一本书时书还没入库，所以必须「先建记录，再跳」。
+     *
+     * 参数用基本类型而不是引擎的 `SearchBook`：契约层（modsdk）不依赖引擎。
+     *
+     * @return 是否成功打开；任何失败返回 `false`，不抛异常
+     */
+    fun openStoreBook(
+        name: String,
+        author: String,
+        bookUrl: String,
+        origin: String,
+        originName: String,
+        coverUrl: String? = null,
+        intro: String? = null,
+        kind: String? = null,
+        tocUrl: String = "",
+        latestChapterTitle: String? = null,
+    ): Boolean
+
     /** 当前宿主设置快照（暗色 / 强调色 / 阅读字号）。 */
     val currentSettings: HostSettings
 
