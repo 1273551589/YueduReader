@@ -6,7 +6,24 @@
 
 ## 一、三个真实发现（都影响功能可行性）
 
-### 发现 1：引擎根本没用 `updateTime` 规则
+### ⚠️ 更正记录（2026-11-29 22:35）
+
+**我在下面写的「发现 3」是错的。** 当时我 grep 了 `chapterWordCount`
+没找到就断言「引擎不解析字数」——但 `BookList.kt:242` 实际填的是
+`searchBook.wordCount = wordCountFormat(analyzeRule.getString(ruleWordCount))`。
+
+**查错字段名就下结论，这个错误必须记下来。**
+
+更正后的事实（用真实数据核对过）：
+- `updateTime` 规则：**51 个源里 0 个定义** → 「最近更新」排序没有数据源，
+  这与引擎无关，是**源本身没有这个数据**
+- `wordCount` 规则：8 个源定义了（其中约 6 个是活的），
+  但实测前 8 个源 20 本书 **wordCount 命中率 0%**
+  → 字数排序只对少数源有效
+
+---
+
+### 发现 1（已部分作废，见上方更正）：引擎根本没用 `updateTime` 规则
 
 `SearchRule` 里声明了 `var updateTime: String?`（`SearchRule.kt:21`），
 但 `BookList.getSearchItem` 的参数列表**完全没有 `ruleUpdateTime`** ——
@@ -29,10 +46,12 @@ private suspend fun getSearchItem(
 
 即使想自己解析也无从下手 —— 引擎解析完就丢了，没有字段存原文。
 
-### 发现 3：`chapterWordCount` 不是全书字数
+### ~~发现 3：`chapterWordCount` 不是全书字数~~ **← 这条是错的**
 
-`SearchBook` 有 `chapterWordCount`（章节字数）和 `chapterWordCountText`，
-但**没有全书字数**。源规则里的 `wordCount`（`ruleWordCount`）引擎也没用。
+`SearchBook.wordCount`（字符串，如「12.5万字」）**引擎确实会填**
+（`BookList.kt:242`）。是我 grep 了错误字段名 `chapterWordCount` 才得出错误结论。
+
+**但真实数据里这些源没定义 `ruleWordCount`**，所以仍然是 0 命中。
 
 ---
 

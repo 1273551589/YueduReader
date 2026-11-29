@@ -354,7 +354,8 @@ private fun BookListLevel(
                                 coverUrl = b.coverUrl,
                                 intro = b.intro,
                                 kind = b.kind,
-                                chapterWordCountText = b.chapterWordCountText,
+                                // 引擎在 BookList.kt:242 填的是 text 版全书字数（「12.5万字」）
+                                chapterWordCountText = b.wordCount,
                             )
                         },
                     )
@@ -404,7 +405,7 @@ private fun BookListLevel(
                 // （引擎的 BookList.getSearchItem 没传 ruleUpdateTime）。
                 // 所以「最近更新」排序在这里不可用 —— 见下方 hint。
                 updatedText = null,
-                wordCountText = b.chapterWordCountText,
+                wordCountText = b.wordCount,
                 bookUrl = b.bookUrl,
             )
         }

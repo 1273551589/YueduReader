@@ -71,7 +71,7 @@ class HostActivity : AppCompatActivity() {
                 kotlinx.coroutines.delay(6000)   // 等 init 完成
                 withContext(kotlinx.coroutines.Dispatchers.IO) {
                     com.ayanami.reader.feature.store.BookstoreEngine(this@HostActivity)
-                        .classifyDistribution(limitSources = 6)
+                        .fieldAvailability(limitSources = 8)
                 }
             }.onFailure { android.util.Log.e("BookstoreEngine", "[SELFTEST] 崩了", it) }
         }

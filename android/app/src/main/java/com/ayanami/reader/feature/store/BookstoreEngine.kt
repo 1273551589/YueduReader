@@ -459,6 +459,57 @@ internal class BookstoreEngine(
             sb.toString()
         }
 
+    /**
+     * 字段可用性诊断：看真实数据里 wordCount / time 到底有没有值。
+     *
+     * ## 为什么需要
+     * 我一度断言「引擎不解析 wordCount」，理由是 grep 了 `chapterWordCount`
+     * 没找到。但实际 `BookList.kt:242` 填的是 `searchBook.wordCount`。
+     * 这种「查错字段名就下结论」的错误必须用真实数据兜住。
+     */
+    suspend fun fieldAvailability(limitSources: Int = 8): String =
+        withContext(Dispatchers.IO) {
+            val sources = exploreSources()
+            var books = 0
+            var withWords = 0
+            var withTime = 0
+            val samples = ArrayList<String>()
+            val sem = Semaphore(MAX_CONCURRENCY)
+            coroutineScope {
+                sources.take(limitSources).map { src ->
+                    async(Dispatchers.IO) {
+                        sem.withPermit {
+                            val cats = categoriesOf(src)
+                            for (cat in cats.take(2)) {
+                                val raws = loadPage(src, cat.url, 1)
+                                if (raws.isEmpty()) continue
+                                synchronized(this@BookstoreEngine) {
+                                    raws.forEach { r ->
+                                        books++
+                                        if (!r.wordCount.isNullOrBlank()) {
+                                            withWords++
+                                            if (samples.size < 8) {
+                                                samples.add("${src.bookSourceName.take(12)}: 《${r.name.take(10)}》 wc=${r.wordCount}")
+                                            }
+                                        }
+                                        if (r.latestChapterTime > 0) withTime++
+                                    }
+                                }
+                                break
+                            }
+                        }
+                    }
+                }.awaitAll()
+            }
+            val sb = StringBuilder()
+            sb.append("[FIELD] 样本 $books 本\n")
+            sb.append("[FIELD] 有 wordCount: $withWords (${if (books > 0) withWords * 100 / books else 0}%)\n")
+            sb.append("[FIELD] 有 latestChapterTime: $withTime\n")
+            samples.forEach { sb.append("[FIELD]   $it\n") }
+            Log.d(TAG, sb.toString())
+            sb.toString()
+        }
+
     private fun pct(n: Int, total: Int): String =
         if (total == 0) "0%" else "${n * 100 / total}%"
 
