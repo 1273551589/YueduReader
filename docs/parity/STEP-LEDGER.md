@@ -47,6 +47,7 @@
 | M1-S1b | 纠正源可用率 + Legado 式按源浏览 | `137540f` | Director | 1 | pending | pending | `docs/parity/steps/M1-S1b-evidence.md` + `feature/store/SourceBrowse*` + `StorePrefs` | 2026-11-29 19:50 |
 | M1-S2-search | 搜索链路 + 脏数据过滤 + 按源分组搜索页 | `ac42e95` | Director | 1 | pending | pending | `docs/parity/steps/M1-S2-search-evidence.md` + `feature/store/Search*` | 2026-11-29 20:20 |
 | M1-S2-classifier | BookClassifier 加权评分 + 成人三级评分 | `5090d7b` | Director | 1 | pending | pending | `docs/parity/steps/M1-S2-classifier-evidence.md` + `feature/store/BookClassifier.kt` | 2026-11-29 21:05 |
+| M1-S3 | 三行筛选 + 四种排序 + 时间/字数解析 | `098c54d` | Director | 1 | pending | pending | `docs/parity/steps/M1-S3-evidence.md` + `feature/store/StoreFilter*` + `StoreTimeParser` | 2026-11-29 21:35 |
 | M0-S8 | 体检 + 后台巡检 + 43 源回归台账 | | | | | | | |
 | M0-S9 | 最小 MOD SDK + 示例 MOD | | | | | | | |
 | M0-S10 | 模块级审计（1.7）+ 发布产物 | | | | | | | |

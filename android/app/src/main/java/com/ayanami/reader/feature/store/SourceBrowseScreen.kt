@@ -67,6 +67,9 @@ internal fun SourceBrowseScreen(
     onOpenBook: (SearchBook) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // 分类器：复用引擎已加载的词典（不重复读 assets）
+    val classifier = remember { BookClassifier(engine.lexiconForUi()) }
+
     // 三级状态：null = 在源列表；非 null = 在该源的分类页
     var openedSource by remember { mutableStateOf<SourceBrowseEngine.SourceEntry?>(null) }
     var openedCategory by remember { mutableStateOf<SourceBrowseEngine.CategoryEntry?>(null) }
@@ -93,6 +96,8 @@ internal fun SourceBrowseScreen(
             category = cat,
             onBack = { openedCategory = null },
             onOpenBook = onOpenBook,
+            classifier = classifier,
+            r18Enabled = r18Enabled,
             modifier = modifier,
         )
     }
@@ -286,14 +291,20 @@ private fun BookListLevel(
     category: SourceBrowseEngine.CategoryEntry,
     onBack: () -> Unit,
     onOpenBook: (SearchBook) -> Unit,
+    classifier: BookClassifier,
+    r18Enabled: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val books = remember { mutableStateListOf<SearchBook>() }
+    val raw = remember { mutableStateListOf<SearchBook>() }
     var page by remember { mutableStateOf(0) }
     var loading by remember { mutableStateOf(false) }
     var end by remember { mutableStateOf(false) }
+    // 筛选状态跨页面切换保留（R-STR-6「state persisted」）。
+    // 用普通 remember 而不是 rememberSaveable：StoreFilterState 里
+    // 都是可空 String + enum，saveable 需要自定义 Saver，收益（进程死亡恢复）
+    // 小于复杂度成本。切 tab 时 LazyColumn 的 remember 会保留。
+    var filter by remember { mutableStateOf(StoreFilterState()) }
     val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
 
     suspend fun loadNext() {
         if (loading || end) return
@@ -303,14 +314,14 @@ private fun BookListLevel(
         if (got.isEmpty()) {
             end = true
         } else {
-            books.addAll(got)
+            raw.addAll(got)
             page = next
         }
         loading = false
     }
 
     LaunchedEffect(category.url) {
-        books.clear(); page = 0; end = false
+        raw.clear(); page = 0; end = false
         loadNext()
     }
 
@@ -318,24 +329,81 @@ private fun BookListLevel(
     LaunchedEffect(listState) {
         snapshotFlow {
             val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            last >= books.size - 3
+            last >= raw.size - 3
         }.collect { near -> if (near) loadNext() }
     }
+
+    // SearchBook → FilterableBook（分类用 BookClassifier 现算）
+    val filterable = remember(raw.toList(), r18Enabled) {
+        raw.map { b ->
+            // 成人判定：分类名里带「成人」等字样，或书名/简介命中成人词
+            val adult = isAdultCategory(category.title) || engine.isAdultBook(b)
+            FilterableBook(
+                name = b.name,
+                author = b.author,
+                mainCategory = classifier.classify(b.kind, b.name, b.intro).categoryId,
+                isAdult = adult,
+                sourceUrl = b.origin,
+                // ⚠️ SearchBook.time 是**抓取时刻**，不是源给的更新时间
+                // （引擎的 BookList.getSearchItem 没传 ruleUpdateTime）。
+                // 所以「最近更新」排序在这里不可用 —— 见下方 hint。
+                updatedText = null,
+                wordCountText = b.chapterWordCountText,
+                bookUrl = b.bookUrl,
+            )
+        }
+    }
+
+    val shown = remember(filterable, filter, r18Enabled) {
+        StoreFiltering.apply(filterable, filter, r18Enabled)
+    }
+
+    // R-STR-6：整批缺该字段时给提示
+    val sortHint = remember(shown, filter.sort) {
+        when (filter.sort) {
+            StoreFilterState.StoreSort.RecentlyUpdated ->
+                if (StoreFiltering.allMissing(shown, "time")) {
+                    "这些书源没提供更新时间，无法按时间排序"
+                } else null
+            StoreFilterState.StoreSort.WordCountDesc,
+            StoreFilterState.StoreSort.WordCountAsc ->
+                if (StoreFiltering.allMissing(shown, "wordCount")) {
+                    "这些书源没提供字数，无法按字数排序"
+                } else null
+            StoreFilterState.StoreSort.Default -> null
+        }
+    }
+
+    val categoryOptions = remember { StoreLexicon.MAIN_ORDER.map { it to labelOfCategory(it) } }
+    // 单源页面里「源」筛选没有意义（只有这一个源），传空
+    val sourceOptions = remember { emptyList<Pair<String, String>>() }
 
     Column(modifier.fillMaxSize()) {
         LevelHeader(
             title = category.title,
-            subtitle = "${source.sourceName} · 已加载 ${books.size} 本",
+            subtitle = "${source.sourceName} · 共 ${raw.size} 本",
             onBack = onBack,
         )
+        StoreFilterBar(
+            filter = filter,
+            onChange = { filter = it },
+            categories = categoryOptions,
+            sources = sourceOptions,
+            r18Enabled = r18Enabled,
+            totalCount = shown.size,
+            hint = sortHint,
+        )
         LazyColumn(state = listState, contentPadding = PaddingValues(vertical = 8.dp)) {
-            items(books) { book ->
-                BookRow(book = book, onClick = { onOpenBook(book) })
+            items(shown, key = { it.bookUrl }) { fb ->
+                val book = raw.firstOrNull { it.bookUrl == fb.bookUrl }
+                if (book != null) {
+                    BookRow(book = book, onClick = { onOpenBook(book) })
+                }
             }
             if (loading) {
                 item { CenterLoading(height = 64.dp) }
             }
-            if (end && books.isNotEmpty()) {
+            if (end && shown.isNotEmpty()) {
                 item {
                     Text(
                         text = "— 没有更多了 —",
@@ -346,11 +414,32 @@ private fun BookListLevel(
                     )
                 }
             }
-            if (end && books.isEmpty()) {
+            if (end && raw.isEmpty()) {
                 item { EmptyHint("这个分类没解析到书。源规则可能已失效。") }
             }
         }
     }
+}
+
+/** 分类名里带这些字样时整类视为成人。 */
+private fun isAdultCategory(title: String): Boolean {
+    val t = title.lowercase()
+    return t.contains("成人") || t.contains("r18") || t.contains("18禁") ||
+        t.contains("情色") || t.contains("🔞")
+}
+
+/** 分类 id → 中文标签（UI 用）。 */
+private fun labelOfCategory(id: String): String = when (id) {
+    "fantasy" -> "玄幻"
+    "wuxia-xianxia" -> "武侠仙侠"
+    "urban-romance" -> "都市言情"
+    "sci-fi-apocalypse" -> "科幻末世"
+    "mystery-supernatural" -> "悬疑灵异"
+    "history-military" -> "历史军事"
+    "light-novel" -> "轻小说"
+    "gaming" -> "游戏"
+    "fan-fiction" -> "同人"
+    else -> "其他"
 }
 
 @Composable

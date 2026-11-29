@@ -53,6 +53,21 @@ internal class SourceBrowseEngine {
         private val knownBroken = java.util.concurrent.ConcurrentHashMap<String, String>()
     }
 
+    /**
+     * 词典（懒加载，UI 与引擎共用一份）。
+     *
+     * ⚠️ **不能用 `classLoader.getResourceAsStream`** ——
+     * Android 的 assets 打在 APK 里，不在 JVM classpath 上，
+     * 那个 API 只会返回 null（本地单测能过，真机就空）。
+     * 必须用 `appCtx.assets.open(...)`。
+     */
+    private val uiLexicon: StoreLexicon by lazy {
+        runCatching {
+            val ctx = splitties.init.appCtx
+            ctx.assets.open(StoreLexicon.ASSET_PATH).bufferedReader().use { it.readText() }
+        }.getOrNull()?.let { StoreLexicon.parse(it) } ?: StoreLexicon.degraded()
+    }
+
     /** 一条源 + 它的分类（供源列表页用）。 */
     internal data class SourceEntry(
         val sourceUrl: String,
@@ -344,6 +359,13 @@ internal class SourceBrowseEngine {
             name.contains("成人") || name.contains("po18") ||
             group.contains("🔞") || group.contains("r18") || group.contains("18禁")
     }
+
+    /** 给 UI 用的词典实例（避免重复读 assets）。 */
+    internal fun lexiconForUi(): StoreLexicon = uiLexicon
+
+    /** 一本书是否成人向（书名/简介命中成人词）。 */
+    internal fun isAdultBook(book: SearchBook): Boolean =
+        uiLexicon.isAdult(null, book.name, book.intro, book.kind)
 
     /** 清掉失效标记（用户点「重试」时用）。 */
     fun forget(sourceUrl: String) {
