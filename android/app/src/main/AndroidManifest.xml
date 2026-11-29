@@ -41,7 +41,7 @@
         <!-- 原主入口：M0-S5 起降级为普通 Activity（保留，桥接仍可用） -->
         <activity
             android:name=".ui.welcome.WelcomeActivity"
-            android:exported="true"
+            android:exported="false"
             android:theme="@style/AppTheme.Welcome" />
 
         <!-- M0-S5：新的 App 入口，本项目自己的 Compose 宿主 -->

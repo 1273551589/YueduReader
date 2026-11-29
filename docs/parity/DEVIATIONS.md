@@ -984,3 +984,28 @@ M0-S8（书源健康检查）如果照第一版写「导入修好的书源然后
 - **风险**：让「仓库里没有 .jks 被跟踪」的直觉断言失效，未来审核可能误判或误用。
 - **处置**：在 `android/.github/workflows/README-jks.txt` 写明它不是本项目签名，
   并列出本项目真实签名的 SHA-256。
+
+## DEV-064 — `WelcomeActivity` 是绕过 HostActivity 的旁路（已封）
+
+- **发现过程**：核 `MainActivity` 时顺手扫了所有 `exported=true` 的引擎 Activity，
+  发现 `WelcomeActivity` 仍导出。
+- **危害**：它 `onActivityCreated` 里会 `startMainActivity()`。
+  实测外部拉起 → **5 秒后进入 `MainActivity`**，完全绕过 `HostActivity`
+  （即绕过本项目的宿主、隐私门、MOD 加载、JUL 初始化）。
+  用户已同意过隐私时不再弹窗，所以看不出异常 —— 但入口被换了。
+- **修法**：`WelcomeActivity` 也改 `exported=false`。
+- **守卫**：`verify-verbatim.sh` 的 exported 删除计数上限从 1 改为 2，
+  **明确点名** MainActivity / WelcomeActivity 两个类。实测多删第三处仍会 FAIL。
+
+## DEV-065 — 写凭据文件时密码字段曾为空（已修，加了校验脚本）
+
+- **问题**：用 shell heredoc 写桌面凭据文件时，密码变量被当成占位符处理，
+  结果文件里 `keystore 密码：` 后面**什么都没有**，
+  `-PRELEASE_STORE_PASSWORD=` 也是空的。文件看起来结构完整，**但密码是空的**。
+- **危害**：这种文件比没有更糟 —— 用户以为凭据备份好了，实际打开 keystore 会失败。
+- **修法**：改用 Python 从 `keystore.properties`（权威来源）读密并写入，绕开 shell 替换。
+- **固化**：新增 `scripts/verify-keystore-credential.sh` ——
+  从凭据文件提取密码，用 `keytool` 实测能否打开 keystore。
+  反向测试：注入错误密码 → `FAIL: keystore password was incorrect`（exit 1）。
+- **教训**：含密钥的文本**不能靠肉眼检查**「看起来对」。
+  必须有一条「提取 → 实际使用」的可执行断言。

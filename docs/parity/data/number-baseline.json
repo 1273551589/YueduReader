@@ -1,7 +1,7 @@
 {
  "docs/parity/DEVIATIONS.md": {
-  "digit_count": 1144,
-  "fingerprint": "b8ba2bfd41fdd5ae",
+  "digit_count": 1155,
+  "fingerprint": "09844843a3f002fb",
   "tokens": {
    "arrow:不是=2205>2183": 1,
    "arrow:对账基准是=674>630": 1,
@@ -27,6 +27,7 @@
    "count:44条": 1,
    "count:4条": 1,
    "count:4次": 1,
+   "count:5秒": 1,
    "count:5章": 1,
    "count:7份": 1,
    "count:998字": 1,
@@ -72,6 +73,8 @@
    "verdict:FAIL@13": 1,
    "verdict:FAIL@14": 1,
    "verdict:FAIL@15": 1,
+   "verdict:FAIL@16": 1,
+   "verdict:FAIL@17": 1,
    "verdict:FAIL@2": 1,
    "verdict:FAIL@3": 1,
    "verdict:FAIL@4": 1,
