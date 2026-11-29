@@ -132,8 +132,8 @@
   }
  },
  "docs/parity/STEP-LEDGER.md": {
-  "digit_count": 1592,
-  "fingerprint": "c0d1b956c72d9a59",
+  "digit_count": 1604,
+  "fingerprint": "315742a675f380bd",
   "tokens": {
    "arrow:READABLE=4>8": 2,
    "arrow:TintHelper=58>88": 1,
@@ -1345,6 +1345,14 @@
    "count:3500字": 1,
    "ratio:11/29": 1,
    "sratio:2026/11/29": 1
+  }
+ },
+ "docs/parity/steps/M1-S4-evidence.md": {
+  "digit_count": 90,
+  "fingerprint": "01a0ae106e9c8c6c",
+  "tokens": {
+   "bold:0": 1,
+   "bold:1": 2
   }
  }
 }

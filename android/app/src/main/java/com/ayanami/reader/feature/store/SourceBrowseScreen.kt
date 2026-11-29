@@ -1,5 +1,11 @@
 package com.ayanami.reader.feature.store
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +43,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -305,6 +312,9 @@ private fun BookListLevel(
     // 小于复杂度成本。切 tab 时 LazyColumn 的 remember 会保留。
     var filter by remember { mutableStateOf(StoreFilterState()) }
     val listState = rememberLazyListState()
+    // R-STR-7：滚动折叠
+    val collapse = remember { FilterCollapseState() }
+    val nestedConnection = remember { filterCollapseConnection(collapse) }
 
     suspend fun loadNext() {
         if (loading || end) return
@@ -384,16 +394,43 @@ private fun BookListLevel(
             subtitle = "${source.sourceName} · 共 ${raw.size} 本",
             onBack = onBack,
         )
-        StoreFilterBar(
+
+        // R-STR-7：收起时只留一行摘要；展开时显示完整筛选栏。
+        // 摘要行**始终可见**（收起状态下它就是唯一入口）。
+        FilterSummaryLine(
             filter = filter,
-            onChange = { filter = it },
-            categories = categoryOptions,
-            sources = sourceOptions,
-            r18Enabled = r18Enabled,
+            collapsed = collapse.collapsed,
             totalCount = shown.size,
-            hint = sortHint,
+            onToggle = { collapse.toggle() },
         )
-        LazyColumn(state = listState, contentPadding = PaddingValues(vertical = 8.dp)) {
+
+        AnimatedVisibility(
+            visible = !collapse.collapsed,
+            enter = expandVertically(tween(180)) + fadeIn(tween(180)),
+            exit = shrinkVertically(tween(180)) + fadeOut(tween(120)),
+        ) {
+            StoreFilterBar(
+                filter = filter,
+                onChange = {
+                    filter = it
+                    // 用户正在改筛选 → 保持展开，让他看到效果
+                    collapse.expandForInteraction()
+                },
+                categories = categoryOptions,
+                sources = sourceOptions,
+                r18Enabled = r18Enabled,
+                totalCount = shown.size,
+                hint = sortHint,
+            )
+        }
+
+        LazyColumn(
+            state = listState,
+            // weight(1f) 必须加：Column 里的 LazyColumn 不给权重时高度按内容算，
+            // 内容超出屏幕的部分被父容器裁掉，**列表看起来不能滚**。
+            modifier = Modifier.weight(1f).nestedScroll(nestedConnection),
+            contentPadding = PaddingValues(vertical = 8.dp),
+        ) {
             items(shown, key = { it.bookUrl }) { fb ->
                 val book = raw.firstOrNull { it.bookUrl == fb.bookUrl }
                 if (book != null) {
