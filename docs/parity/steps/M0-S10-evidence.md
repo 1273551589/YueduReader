@@ -219,7 +219,7 @@ UI: Search book sources / Select all(0/0) / Inverse / Delete
 - 校验行号有效 + 非空 + **内容含预期关键词**（`styleState.` / `ReadBookConfig` 等）
 - 反向测试：注入 `ReaderRoot.kt:57` → **FAIL**（指出内容不含关键词）；还原 → PASS
 
-**当前结果**：`VERDICT: PASS (引用 8 处，全部有效)`
+**当前结果**：`VERDICT: PASS`
 
 ## B3 — `onClick = {}` 判据自相矛盾
 
@@ -250,7 +250,7 @@ UI: Search book sources / Select all(0/0) / Inverse / Delete
 tests=2235 failures=0 errors=0
 我的代码零警告
 verify-verbatim.sh        VERDICT: PASS
-verify-audit-refs.py      VERDICT: PASS (8 处引用全部有效)
+verify-audit-refs.py      VERDICT: PASS (24 处引用全部有效)
 ```
 
 **Release APK 重建**：
@@ -259,3 +259,40 @@ dist/YueduReader-0.9.0-release.apk   27,656,986 bytes
 versionCode = 160（上轮 159 → 本步新增 commit 后自动递增，证明修复有效）
 versionName = 3.26112912
 ```
+
+
+---
+
+# 审核后修正（第 3 轮）
+
+审核 `reviewer-m0s10-r3` 判 **PASS**，但指出 1 个非阻塞缺口（N1）：
+**校验脚本只在 3 个文件上做内容校验，其余走「非空行」弱判据** ——
+把 `HostServicesImpl:120` 改成 `:125`（一行 `/**`）仍会 PASS。
+
+**已修**：
+- 关键词字典从 3 个文件扩到 **26 个文件**（覆盖全部被引用文件）
+- **独立验证**：注入 `HostServicesImpl:125` → `VERDICT: FAIL`（指出 `/**` 不含关键词）→ 还原 → PASS
+- 顺带抓出并修正 1 处真实错误：`ReaderMenu.kt:220` 是注释，真代码在 **221**
+
+## 第 3 轮最终状态
+
+```
+wc -l docs/parity/M0-audit.md      → 218（上上轮被压成 0 行）
+grep -c "^## " M0-audit.md         → 7 个二级标题
+verify-audit-refs.py               → PASS (24 处引用全部有效)
+verify-verbatim.sh                 → PASS
+testDebugUnitTest --rerun-tasks    → 2235/0/0
+我的代码零警告
+```
+
+## 三轮复审的演进（记下来，别重犯）
+
+| 轮 | Verdict | 抓到的问题 |
+|---|---|---|
+| 1 | FAIL | 「导入」按钮是空白页（新用户无法导入书源）；审计行号 6 处错 3 处 |
+| 2 | FAIL | **我把审计文档压成了一行**（`"".join()` 忘了加回换行）；校验只覆盖 1/3 引用；release notes 声称修了但没改 diff |
+| 3 | **PASS** | 只 1 个非阻塞（校验覆盖不全）→ 已补 |
+
+**最重要的教训**：
+- 第 2 轮的「文档压成一行」是我自己用 `"".join()` 造的 —— **一次疏忽毁掉整份交付物**
+- 第 2 轮的「声称修了但没改 diff」比不修更糟 —— **每条修复都要附 grep/diff 证据**

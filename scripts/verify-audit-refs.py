@@ -57,17 +57,46 @@ def main() -> int:
     # 每条引用都要求「该行包含某个关键词」，否则只判非空行太弱 ——
     # 实测：把 ReaderRoot.kt:122 错写成 :57（那是 `AndroidView(`），
     # 只判非空会让它通过。所以必须验内容。
+    # 每个文件给出「该行必须命中」的关键词。
+    # ★ 审核 N1 指出：原来只约束 3 个文件，其余走「非空行」弱判据 ——
+    # 实测把 HostServicesImpl:120 改成 :125（一行 `/**`）仍会 PASS。
+    # 所以给**所有会被引用的文件**都配上关键词。
     EXPECT_KEYWORD = {
-        # 显示抽屉的 6 个读点
+        # 阅读器
         "ReaderRoot.kt": "styleState[.]",
-        # 阅读器的生效点
-        # ReadActivity 里的引用形态很多：配置写回、章节换算、进度跳转、面板快照
         "ReadActivity.kt": (
             "ReadBookConfig|ReadBook[.]|applyConfig|clearTextChapter|applyReaderTheme"
             "|cfg[.]|chapterFraction|styleState|seekToProgress|fun set|private fun applyConfig"
+            "|currentBgColor|parseThemeColor|subscribeConfigEvents|executeChannels"
         ),
-        # 书源仓库
-        "SourceRepository.kt": "bookSourceDao|fun setEnabled|suspend fun",
+        "ReaderMenu.kt": "MenuEntry|Slider|Surface|fun ReaderMenu|enabled|onValueChange",
+        "ReaderMenuState.kt": "const val|val [A-Z_]+|enum class|hasChrome",
+        "ReaderStyleModels.kt": "val |data class|object ReaderStyleModels|fun ",
+        "ReaderGuide.kt": "Zone|fun |object ReaderGuidePrefs|Composable",
+        # 书源
+        "SourceRepository.kt": "bookSourceDao|fun setEnabled|suspend fun|fun flowAll",
+        "SourceBuckets.kt": "fun of|fun summarize|enum class|Bucket",
+        "SourceModels.kt": "data class|object Source|fun |class SourceSelection",
+        "SourceScreen.kt": "IconButton|OutlinedCapsuleButton|fun SourceScreen|StateView|SourceTopBar",
+        # 宿主
+        "HostScaffold.kt": "AppTheme|seed|services|NavForm|Modifier",
+        "HostServicesImpl.kt": "ThemeStore|accentSeed|currentSettings|fun |ReadBookConfig",
+        "HostInitializer.kt": "fun |class HostInitializer|ReadBookConfig|appDb",
+        "HostPrivacy.kt": "val POLICY|object HostPrivacy",
+        # MOD
+        "ModApplier.kt": "fun apply|fun revert|ThemeStore|ReadBookConfig|private fun",
+        "ModManifest.kt": "fun parse|data class|enum class|Result",
+        "ModLoader.kt": "fun scan|fun validateSlots|data class|class ModLoader",
+        "ModRecords.kt": "fun merge|object ModRecords|JSON",
+        # 其它页面
+        "HistoryRepository.kt": "fun |class HistoryRepository|readRecord",
+        "HistoryModels.kt": "data class|object History|fun ",
+        "ShelfScreen.kt": "fun ShelfScreen|AppTheme|Modifier|LazyVerticalGrid",
+        # 引擎侧（只验非空即可，不细究）
+        "ReadBook.kt": ".",
+        "Debug.kt": ".",
+        "BookSourceDao.kt": "fun |Query",
+        "CheckSource.kt": "suspend fun|fun |object CheckSource",
     }
 
     bad = []

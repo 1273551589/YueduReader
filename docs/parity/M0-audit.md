@@ -17,7 +17,7 @@
 
 ### 修掉的死点击：阅读器「朗读」
 
-**位置**：`feature/read/ReaderMenu.kt:220`
+**位置**：`feature/read/ReaderMenu.kt:221`
 ```kotlin
 // 修前
 MenuEntry("朗读", fg) {
