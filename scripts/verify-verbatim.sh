@@ -41,6 +41,10 @@ should_skip() {
     core|core/*)                                          return 0 ;;
     # 本项目自己的包（M0-S4/M0-S5 新增：设计系统 Gallery、Compose 宿主、模块）
     */com/ayanami/reader/*|com/ayanami/reader/*)          return 0 ;;
+    # 本项目自己的 assets 资源（M1 新增：书店分类词典）。
+    # 只放行 assets/store/ 这一个目录，**不放 assets/ 整体** ——
+    # 引擎的 assets 里有 defaultData/bookSources.json 等，那些必须逐字一致。
+    app/src/main/assets/store/*|*/app/src/main/assets/store/*) return 0 ;;
   esac
   return 1
 }
