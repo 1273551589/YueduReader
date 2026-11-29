@@ -163,9 +163,12 @@ class HostActivity : AppCompatActivity() {
         // MainActivity.privacyPolicy() 是私有 suspend + 走 BaseActivity 的 alert DSL，
         // 这里用等价的 AlertDialog 实现：同一份文案、同样的两个按钮、同样的语义
         // （同意 -> privacyPolicyOk = true；拒绝 -> finish）。
-        val policy = runCatching {
-            String(assets.open("privacyPolicy.md").readBytes())
-        }.getOrDefault("")
+        // ★ 不用 assets/privacyPolicy.md 的原文 —— 那份是引擎的，写着
+        // 「采用 Google Firebase 收集崩溃报告」，而本项目已把 Firebase **完全剥离**
+        // （DEV-003）。逐字复制的要求让 assets 不能改，所以在这里换成我们自己的文案。
+        // 原文仍可通过「关于 → 隐私政策」看到（引擎 AboutFragment 读 assets），
+        // 那是有意保留的历史，不是我们的承诺。
+        val policy = HostPrivacy.POLICY
         androidx.appcompat.app.AlertDialog.Builder(this)
             .setTitle(io.legado.app.R.string.privacy_policy)
             .setMessage(policy)

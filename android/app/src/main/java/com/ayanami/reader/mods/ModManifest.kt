@@ -42,10 +42,7 @@ internal object ModManifest {
         val slots: Map<Slot, JSONObject>,
         /** MOD 所在目录名（用于读它自带的资源，如背景图 / 书源 json）。 */
         val dirName: String,
-    ) {
-        /** 这个 MOD 声明了哪些槽（给 UI 展示用）。 */
-        val slotLabels: List<String> get() = slots.keys.map { it.key }
-    }
+    ) {    }
 
     /** 解析结果。 */
     internal sealed interface Result {

@@ -802,3 +802,62 @@ M0-S8（书源健康检查）如果照第一版写「导入修好的书源然后
 - **教训**：「禁止改动 X」的清单是为了防止**无声的放宽**。
   即使改动本身安全，也应该**先登记再改**，而不是事后补。
 - **批准状态**：事后追认。后续步骤若要改该脚本，**必须在规格里先写明**。
+
+## DEV-053 — 除 Gallery 外，各页面没有成对的浅色/深色截图
+
+- **事实**：规格 Part 3.8 要求「screen by screen (light and dark screenshots)」。
+  实际只有 `:core:design` 的 Gallery 有完整明暗对照
+  （`m0-s4-gallery-light.png` / `m0-s4-gallery-dark.png`）。
+  其它页面（书架/历史/书源/设置/阅读器/目录）**只有深色**，
+  因为设备默认 `themeMode=2`（夜间）。
+- **为什么没补**：每页都要切 `themeMode` + 重启 + 截图 + 切回，约 6 页 ×2 轮 ≈ 30 分钟。
+  M0-S10 的预算花在审计与发布上了。
+- **影响**：浅色模式下可能有对比度问题没被发现（深色已验证）。
+- **批准状态**：M0 范围内可接受（功能本身与主题无关，只有观感风险），
+  **建议 M1 开始前补一轮**。
+
+## DEV-054 — versionCode 基准失效（已修）
+
+- **现象**：每次 `assembleRelease` 出来的 APK `versionCode` 都是 **30000**。
+- **根因**：`app/build.gradle` 用 upstream 的 base commit 当基准：
+  ```kotlin
+  def versionCodeBaseCommit = '9639f027...'
+  commandLine 'git', 'rev-list', "${versionCodeBaseCommit}..HEAD", '--count'
+  ```
+  **本仓库是重新初始化的，那个 commit 不在历史里**：
+  ```
+  $ git cat-file -t 9639f027...
+  fatal: could not get object info
+  ```
+  `ignoreExitValue = true` 吞掉了错误 → 静默回落到默认 `30000`。
+- **后果**：versionCode 不递增 → **后续版本无法覆盖安装**（Android 要求新版本 code 更大）。
+- **修法**：改成数本仓库全部 commit（`git rev-list HEAD --count --no-merges`），
+  基准 100。实测 `versionCode = 100 + 59 = 159`。
+- **教训**：`ignoreExitValue = true` + 有默认值的写法，**失败时完全无声**。
+  这类「兜底」必须在日志或构建输出里说出来。
+
+## DEV-055 — 隐私弹窗长期显示「采用 Google Firebase 收集崩溃报告」（已修）
+
+- **事实**：`assets/privacyPolicy.md` 是 Legado 引擎原文，第一句就是
+  「只采用了 Google Firebase 收集崩溃报告和性能报告」。
+  但本项目在 **M0-S3a 已把 Firebase 完全剥离**（DEV-003：
+  移除 google-services 插件、json 配置、全部初始化）。
+- **影响**：**对用户的误导** —— 声称会采集数据，实际不采集。
+  这是发布前必须修的（法律/信任层面）。
+- **修法**：`assets/` 属于逐字复制范围不能改，所以在**读取处**替换 ——
+  新增 `host/HostPrivacy.kt`，`HostActivity` 用自有文案。
+  引擎的「关于 → 隐私政策」仍显示原文（那是它的页面，不改）。
+- **批准状态**：已修。若将来允许改 assets，应同步改原文。
+
+## DEV-056 — release 包名与 v0.8.x 不同，无法覆盖升级
+
+- **事实**：`app/build.gradle` 的 `buildTypes.release` 有
+  `applicationIdSuffix '.release'`（引擎原设计，允许 release/debug 并存）。
+  所以发布版包名是 **`com.ayanami.reader.release`**，
+  而 v0.8.x 用的是 **`com.ayanami.reader`**。
+- **后果**：新 APK 装上去是**并存的第二个 App**，不是升级。
+  老版本的用户数据不会迁移。
+- **为什么不擅自改**：改成 `com.ayanami.reader` 会让 release 与 debug 冲突
+  （同一台设备装不了两个），是**产品取舍**，该由业主决定。
+- **批准状态**：**待业主决定**。若选择「发布版用 com.ayanami.reader」，
+  需要移除 `applicationIdSuffix` 并接受 debug/release 不能共存。

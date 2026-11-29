@@ -217,9 +217,8 @@ internal fun ReaderMenuOverlay(
                         horizontalArrangement = Arrangement.SpaceEvenly,
                     ) {
                         MenuEntry("目录", fg, onOpenChapterList)
-                        MenuEntry("朗读", fg) {
-                            // S7b 不做 TTS（R-RDR-8 是 P1）—— 明确未做，不假装
-                        }
+                        // TTS 是 R-RDR-8 的 P1，本版本没做 —— 灰显而不是留个空点击
+                        MenuEntry("朗读", fg, enabled = false, onClick = {})
                         MenuEntry("字体", fg, onOpenStyle)
                         MenuEntry("设置", fg, onOpenSettings)
                     }
@@ -229,15 +228,29 @@ internal fun ReaderMenuOverlay(
     }
 }
 
+/**
+ * 底部四入口之一。
+ *
+ * ## `enabled = false` 的用途（1.7 死点击审计）
+ * 「朗读」在本版本**没做**（TTS 是 R-RDR-8 的 P1）。
+ * 第一版给了一个空 lambda —— 属于 1.7 定义的**死点击**（有 UI 无行为）。
+ * 现在改成**灰显 + 不可点**：用户看得见但知道它不可用，
+ * 比点下去没反应诚实。
+ */
 @Composable
-private fun MenuEntry(label: String, color: Color, onClick: () -> Unit) {
+private fun MenuEntry(
+    label: String,
+    color: Color,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+) {
     Text(
-        text = label,
+        text = if (enabled) label else "$label（暂未支持）",
         style = AppTheme.typography.meta,
-        color = color,
+        color = if (enabled) color else color.copy(alpha = 0.35f),
         modifier = Modifier
             .heightIn(min = 48.dp)
-            .clickable(onClick = onClick)
+            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 16.dp, vertical = 14.dp),
     )
 }

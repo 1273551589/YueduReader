@@ -118,6 +118,10 @@ check_whitelist() {
   allowed_removed=/tmp/.vv_allowed_removed.$$
   allowed_added=/tmp/.vv_allowed_added.$$
   cat > "$allowed_removed" <<'EOF'
+// Preserve the published code at this point, then ignore GitHub wrapper merge commits.
+def versionCodeBaseCommit = '9639f027fbc8cfdf57ce136a9e0c98829a235aef'
+def versionCodeAtBase = 37540
+        commandLine 'git', 'rev-list', "${versionCodeBaseCommit}..HEAD", '--count', '--no-merges'
         applicationId "com.legado.app"
         minSdk 23
     alias libs.plugins.google.services
@@ -127,6 +131,15 @@ check_whitelist() {
     implementation libs.firebase.perf
 EOF
   cat > "$allowed_added" <<'EOF'
+// M0-S10 修正：原实现以 upstream 的 base commit 为基准，
+// 但本仓库是**重新初始化**的（该 commit 不在历史里），
+// `git rev-list` 会报 "Invalid revision range" 并静默回落到 30000 ——
+// 后果是**每次构建 versionCode 都不变**，后续版本无法覆盖安装。
+// 改为「本仓库首个提交起按 commit 数递增」，从 1 开始。
+// 起始值 100 留出空间，避免与历史 debug 包的 versionCode 撞车。
+def versionCodeAtBase = 100
+        // 本仓库全部 commit（去掉 --no-merges 依赖的 base，直接数 HEAD）
+        commandLine 'git', 'rev-list', 'HEAD', '--count', '--no-merges'
         applicationId "com.ayanami.reader"
         minSdk 26
     // org.json 在 Android 上是 framework 类（JVM 单测里是 stub）。
