@@ -49,6 +49,7 @@
 | M1-S2-classifier | BookClassifier 加权评分 + 成人三级评分 | `5090d7b` | Director | 1 | pending | pending | `docs/parity/steps/M1-S2-classifier-evidence.md` + `feature/store/BookClassifier.kt` | 2026-11-29 21:05 |
 | M1-S3 | 三行筛选 + 四种排序 + 时间/字数解析 | `098c54d` | Director | 1 | pending | pending | `docs/parity/steps/M1-S3-evidence.md` + `feature/store/StoreFilter*` + `StoreTimeParser` | 2026-11-29 21:35 |
 | M1-S4 | 筛选块滚动折叠（NestedScrollConnection） | `d8648b9` | Director | 1 | pending | pending | `docs/parity/steps/M1-S4-evidence.md` + `StoreFilterBarCollapsible.kt` | 2026-11-29 22:05 |
+| M1-S5 | 快照缓存 + sourceGroup + R18 三态 | `1a73eef` | Director | 1 | pending | pending | `docs/parity/steps/M1-S5-evidence.md` + `StoreSnapshotCache.kt` + `R18DisplayMode.kt` | 2026-11-29 22:25 |
 | M0-S8 | 体检 + 后台巡检 + 43 源回归台账 | | | | | | | |
 | M0-S9 | 最小 MOD SDK + 示例 MOD | | | | | | | |
 | M0-S10 | 模块级审计（1.7）+ 发布产物 | | | | | | | |

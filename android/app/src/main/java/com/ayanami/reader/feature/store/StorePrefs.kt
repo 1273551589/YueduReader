@@ -20,10 +20,24 @@ internal class StorePrefs(context: Context) {
     companion object {
         private const val PREFS = "store_prefs"
         private const val KEY_R18 = "r18_enabled"
+        private const val KEY_BLUR = "r18_blurred"
     }
 
     /** R18 是否开启。默认 false。 */
     var r18Enabled: Boolean
         get() = prefs.getBoolean(KEY_R18, false)
         set(value) = prefs.edit().putBoolean(KEY_R18, value).apply()
+
+    /**
+     * R18 打开时是否用「模糊」而不是「完整显示」。
+     *
+     * 默认 false（用户主动开了 R18 就是想看）。
+     * 但公共场合可以先开 R18 + 模糊，事后逐个决定。
+     */
+    var r18Blurred: Boolean
+        get() = prefs.getBoolean(KEY_BLUR, false)
+        set(value) = prefs.edit().putBoolean(KEY_BLUR, value).apply()
+
+    /** 当前实际显示模式（三态）。 */
+    fun displayMode(): R18DisplayMode = R18DisplayMode.of(r18Enabled, r18Blurred)
 }

@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -76,18 +78,25 @@ private fun StoreHome(services: com.ayanami.reader.modsdk.HostServices) {
     val prefs = remember { StorePrefs(context) }
     val engine = remember { SourceBrowseEngine() }
     var r18 by remember { mutableStateOf(prefs.r18Enabled) }
+    var blurred by remember { mutableStateOf(prefs.r18Blurred) }
 
     Column(Modifier.fillMaxSize()) {
         R18Bar(
             enabled = r18,
+            blurred = blurred,
             onToggle = {
                 r18 = !r18
                 prefs.r18Enabled = r18
+            },
+            onToggleBlur = {
+                blurred = !blurred
+                prefs.r18Blurred = blurred
             },
         )
         SourceBrowseScreen(
             engine = engine,
             r18Enabled = r18,
+            adultMode = com.ayanami.reader.feature.store.R18DisplayMode.of(r18, blurred),
             onOpenBook = { book ->
                 // 打开引擎的书籍详情页 —— 复用 Legado 已有的详情/目录/正文链路，
                 // 不重复实现（阅读器本身是 M0 交付的引擎页面）。
@@ -109,7 +118,12 @@ private fun StoreHome(services: com.ayanami.reader.modsdk.HostServices) {
 }
 
 @Composable
-private fun R18Bar(enabled: Boolean, onToggle: () -> Unit) {
+private fun R18Bar(
+    enabled: Boolean,
+    blurred: Boolean,
+    onToggle: () -> Unit,
+    onToggleBlur: () -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
@@ -119,10 +133,31 @@ private fun R18Bar(enabled: Boolean, onToggle: () -> Unit) {
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
-            text = if (enabled) "成人内容：已显示" else "成人内容：已隐藏",
+            text = when {
+                !enabled -> "成人内容：已隐藏"
+                blurred -> "成人内容：模糊显示"
+                else -> "成人内容：完整显示"
+            },
             style = MaterialTheme.typography.bodySmall,
             color = scheme.onSurfaceVariant,
         )
+        if (enabled) {
+            // 三态的第二档：开着但模糊
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(if (blurred) scheme.secondary else scheme.surfaceVariant)
+                    .clickable(onClick = onToggleBlur)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+            ) {
+                Text(
+                    text = if (blurred) "模糊中" else "模糊",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (blurred) scheme.onSecondary else scheme.onSurfaceVariant,
+                )
+            }
+        }
+        Spacer(Modifier.width(8.dp))
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(50))

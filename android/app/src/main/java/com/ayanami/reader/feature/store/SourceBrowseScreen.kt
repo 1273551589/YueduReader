@@ -47,6 +47,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import android.util.Log
 import io.legado.app.data.entities.SearchBook
 import kotlinx.coroutines.launch
 
@@ -72,10 +73,14 @@ internal fun SourceBrowseScreen(
     engine: SourceBrowseEngine,
     r18Enabled: Boolean,
     onOpenBook: (SearchBook) -> Unit,
+    /** R18 三态（R-CLS-4）：Hidden / Blurred / Shown */
+    adultMode: R18DisplayMode = if (r18Enabled) R18DisplayMode.Shown else R18DisplayMode.Hidden,
     modifier: Modifier = Modifier,
 ) {
     // 分类器：复用引擎已加载的词典（不重复读 assets）
     val classifier = remember { BookClassifier(engine.lexiconForUi()) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val snapshotCache = remember { StoreSnapshotCache(context) }
 
     // 三级状态：null = 在源列表；非 null = 在该源的分类页
     var openedSource by remember { mutableStateOf<SourceBrowseEngine.SourceEntry?>(null) }
@@ -105,6 +110,8 @@ internal fun SourceBrowseScreen(
             onOpenBook = onOpenBook,
             classifier = classifier,
             r18Enabled = r18Enabled,
+            snapshotCache = snapshotCache,
+            adultMode = adultMode,
             modifier = modifier,
         )
     }
@@ -300,6 +307,8 @@ private fun BookListLevel(
     onOpenBook: (SearchBook) -> Unit,
     classifier: BookClassifier,
     r18Enabled: Boolean,
+    snapshotCache: StoreSnapshotCache,
+    adultMode: R18DisplayMode = R18DisplayMode.Shown,
     modifier: Modifier = Modifier,
 ) {
     val raw = remember { mutableStateListOf<SearchBook>() }
@@ -326,12 +335,49 @@ private fun BookListLevel(
         } else {
             raw.addAll(got)
             page = next
+            // 第 1 页落盘（R-STR-8 的快照只存首页就够，避免文件过大）
+            if (next == 1) {
+                runCatching {
+                    snapshotCache.write(
+                        sourceUrl = source.sourceUrl,
+                        categoryUrl = category.url,
+                        r18Enabled = r18Enabled,
+                        books = got.map { b ->
+                            StoreSnapshotCache.CachedBook(
+                                name = b.name,
+                                author = b.author,
+                                bookUrl = b.bookUrl,
+                                origin = b.origin,
+                                originName = b.originName,
+                                // ★ 必须带 sourceGroup（R18 判定依赖它）
+                                sourceGroup = source.group,
+                                coverUrl = b.coverUrl,
+                                intro = b.intro,
+                                kind = b.kind,
+                                chapterWordCountText = b.chapterWordCountText,
+                            )
+                        },
+                    )
+                }
+            }
         }
         loading = false
     }
 
-    LaunchedEffect(category.url) {
+    // R-STR-8：先读快照做首屏（30 分钟有效），再静默刷新。
+    // R18 关闭时缓存层会拒绝「R18 打开时写的快照」，所以这里不需要再判断。
+    LaunchedEffect(category.url, r18Enabled) {
         raw.clear(); page = 0; end = false
+
+        val snap = runCatching {
+            snapshotCache.read(source.sourceUrl, category.url, r18Enabled)
+        }.getOrNull()
+        if (snap != null && snap.books.isNotEmpty()) {
+            // 用快照立刻渲染（陈旧数据也比白屏好）
+            raw.addAll(snap.books.map { it.toSearchBook() })
+            Log.d("BookList", "[SNAPSHOT] 首屏用快照 ${snap.books.size} 本 fresh=${snap.isFresh()}")
+        }
+        // 静默刷新：从第 1 页重新拉
         loadNext()
     }
 
@@ -434,7 +480,12 @@ private fun BookListLevel(
             items(shown, key = { it.bookUrl }) { fb ->
                 val book = raw.firstOrNull { it.bookUrl == fb.bookUrl }
                 if (book != null) {
-                    BookRow(book = book, onClick = { onOpenBook(book) })
+                    BookRow(
+                        book = book,
+                        onClick = { onOpenBook(book) },
+                        adultMode = adultMode,
+                        isAdult = fb.isAdult,
+                    )
                 }
             }
             if (loading) {
@@ -458,6 +509,19 @@ private fun BookListLevel(
     }
 }
 
+/** 快照里的书还原成 SearchBook（供列表渲染）。 */
+private fun StoreSnapshotCache.CachedBook.toSearchBook(): SearchBook = SearchBook(
+    name = name,
+    author = author,
+    bookUrl = bookUrl,
+    origin = origin,
+    originName = originName,
+    coverUrl = coverUrl,
+    intro = intro,
+    kind = kind,
+    chapterWordCountText = chapterWordCountText,
+)
+
 /** 分类名里带这些字样时整类视为成人。 */
 private fun isAdultCategory(title: String): Boolean {
     val t = title.lowercase()
@@ -480,8 +544,16 @@ private fun labelOfCategory(id: String): String = when (id) {
 }
 
 @Composable
-private fun BookRow(book: SearchBook, onClick: () -> Unit) {
+private fun BookRow(
+    book: SearchBook,
+    onClick: () -> Unit,
+    /** R18 三态（R-CLS-4）：Blurred 时成人书的封面/简介打码 */
+    adultMode: R18DisplayMode = R18DisplayMode.Shown,
+    isAdult: Boolean = false,
+) {
     val scheme = MaterialTheme.colorScheme
+    // 只有「成人书 + 模糊态」才打码；正常书永远完整显示
+    val blurred = isAdult && adultMode == R18DisplayMode.Blurred
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -493,11 +565,11 @@ private fun BookRow(book: SearchBook, onClick: () -> Unit) {
             modifier = Modifier
                 .size(width = 56.dp, height = 76.dp)
                 .clip(RoundedCornerShape(6.dp))
-                .background(scheme.surfaceVariant),
+                .background(if (blurred) scheme.outlineVariant else scheme.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = book.name.take(1),
+                text = if (blurred) "18" else book.name.take(1),
                 style = MaterialTheme.typography.labelMedium,
                 color = scheme.onSurfaceVariant,
             )
@@ -520,7 +592,14 @@ private fun BookRow(book: SearchBook, onClick: () -> Unit) {
                     maxLines = 1,
                 )
             }
-            if (!book.intro.isNullOrBlank()) {
+            if (blurred) {
+                Text(
+                    text = "成人内容，已模糊（点开可看）",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.outline,
+                    maxLines = 1,
+                )
+            } else if (!book.intro.isNullOrBlank()) {
                 Text(
                     text = "简介：${book.intro}",
                     style = MaterialTheme.typography.bodySmall,

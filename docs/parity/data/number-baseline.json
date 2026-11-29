@@ -132,8 +132,8 @@
   }
  },
  "docs/parity/STEP-LEDGER.md": {
-  "digit_count": 1604,
-  "fingerprint": "315742a675f380bd",
+  "digit_count": 1619,
+  "fingerprint": "6478a139d7092099",
   "tokens": {
    "arrow:READABLE=4>8": 2,
    "arrow:TintHelper=58>88": 1,
@@ -1353,6 +1353,14 @@
   "tokens": {
    "bold:0": 1,
    "bold:1": 2
+  }
+ },
+ "docs/parity/steps/M1-S5-evidence.md": {
+  "digit_count": 132,
+  "fingerprint": "96ba4cf143b74df0",
+  "tokens": {
+   "count:51源": 1,
+   "count:62条": 1
   }
  }
 }
