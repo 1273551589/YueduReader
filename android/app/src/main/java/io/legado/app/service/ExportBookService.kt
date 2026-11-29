@@ -261,7 +261,12 @@ class ExportBookService : BaseService() {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setGroup(groupKey)
             .setGroupSummary(true)
-        startForeground(NotificationId.ExportBookService, notification.build())
+        // ★ DEVIATION-001：同上，必须传 type（Android 14+）
+        startForeground(
+            NotificationId.ExportBookService,
+            notification.build(),
+            android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+        )
     }
 
     private fun upExportNotification(finish: Boolean = false) {

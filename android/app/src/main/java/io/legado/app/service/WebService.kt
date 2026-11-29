@@ -181,7 +181,8 @@ class WebService : BaseService() {
             stopSelf()
             return
         }
-        startForeground(NotificationId.WebService, builder.build())
+        // ★ DEVIATION-001：补第三个参数（Android 14+ 必须传 foregroundServiceType）
+        startForeground(NotificationId.WebService, builder.build(), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         terminalStopJob?.cancel()
         terminalStopJob = lifecycleScope.launch {
             delay(TERMINAL_NOTIFICATION_DURATION)
@@ -253,7 +254,8 @@ class WebService : BaseService() {
      */
     override fun startForegroundNotification() {
         val (builder, _) = createNotification(terminal = stopping)
-        startForeground(NotificationId.WebService, builder.build())
+        // ★ DEVIATION-001：补第三个参数（Android 14+ 必须传 foregroundServiceType）
+        startForeground(NotificationId.WebService, builder.build(), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
     }
 
     private fun createNotification(terminal: Boolean = false): Pair<NotificationCompat.Builder, Boolean> {

@@ -389,7 +389,8 @@ class DownloadService : BaseService() {
             .setGroupSummary(true)
             .setOngoing(true)
             .build()
-        startForeground(NotificationId.DownloadService, notification)
+        // ★ DEVIATION-001：补第三个参数（Android 14+）
+        startForeground(NotificationId.DownloadService, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
     }
 
     /**

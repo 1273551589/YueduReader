@@ -324,7 +324,8 @@ class VideoPlayService : BaseService() {
             .setContentTitle(getString(R.string.video))
             .setContentIntent(activityPendingIntent<VideoPlayerActivity>("activity"))
             .build()
-        startForeground(NotificationId.VideoPlayService, notification)
+        // ★ DEVIATION-001：补第三个参数（Android 14+）
+        startForeground(NotificationId.VideoPlayService, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
     }
 
     /**

@@ -43,6 +43,26 @@ internal object BookActions {
      * @param from 起始章节索引（0-based）
      * @param to   结束章节索引（0-based）；-1 = 到最后一章
      */
+    /**
+     * 是否已授予通知权限（Android 13+）。
+     *
+     * ## 为什么下载必须先查这个
+     * 引擎的 `BaseService.checkPermission()` 会请求 `POST_NOTIFICATIONS`，
+     * **只有授予后才会调 `startForeground()`**。
+     * 没授权 → 服务永远不进前台 → 2 秒后被系统 `Stop FGS timeout` 杀掉。
+     *
+     * 实测（2026-11-30）：模拟器上该权限默认 `granted=false`，
+     * 下载点了没反应，`CacheBookService onStartCommand` 后直接 `onDestroy`。
+     * 授权后才出现 `startForegroundNotification 被调用`。
+     */
+    fun hasNotificationPermission(context: Context): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) return true
+        return androidx.core.content.ContextCompat.checkSelfPermission(
+            context,
+            android.Manifest.permission.POST_NOTIFICATIONS,
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    }
+
     fun download(
         context: Context,
         bookUrl: String,

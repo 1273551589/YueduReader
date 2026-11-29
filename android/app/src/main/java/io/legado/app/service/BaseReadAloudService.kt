@@ -1083,7 +1083,12 @@ abstract class BaseReadAloudService : BaseService(),
             try {
                 upMediaMetadata()
                 val notification = createNotification()
-                startForeground(NotificationId.ReadAloudService, notification.build())
+                // ★ DEVIATION-001：同上，必须传 type（Android 14+）
+                startForeground(
+                    NotificationId.ReadAloudService,
+                    notification.build(),
+                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
+                )
             } catch (e: Exception) {
                 AppLog.put("创建朗读通知出错,${e.localizedMessage}", e, true)
                 //创建通知出错不结束服务就会崩溃,服务必须绑定通知

@@ -1056,3 +1056,29 @@ M0-S8（书源健康检查）如果照第一版写「导入修好的书源然后
   1. **探测样本必须覆盖全量**，抽样后不能推全体
   2. **macOS 有代理时，curl/dig 结果不可作为网络事实**
      —— 涉及 App 行为的验证必须在目标设备上做
+
+## DEV-001（本项目有意修改引擎）— 前台服务 startForeground 补 type 参数
+
+- **性质**：**修改了引擎文件**（`io/legado/app/service/*.kt`），
+  破坏「引擎逐字复制」约束。这是**唯一一处**有意修改，必须显式记录。
+- **日期**：2026-11-30
+- **改动**：7 处 `startForeground(id, notification)` →
+  `startForeground(id, notification, FOREGROUND_SERVICE_TYPE_*)`
+  - `CacheBookService` / `ExportBookService` / `DownloadService` / `WebService`(×2)
+    → `FOREGROUND_SERVICE_TYPE_DATA_SYNC`
+  - `VideoPlayService` / `BaseReadAloudService`
+    → `FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK`
+- **为什么**：`targetSdk 36` 下两参数 `startForeground` 会被系统视为
+  「未声明 foregroundServiceType」，服务在 2 秒后被 `Stop FGS timeout` 杀掉。
+  manifest 里 `foregroundServiceType="dataSync"` 和权限都是有的，
+  **问题纯粹是代码没传第三个参数**。
+- **影响面**：不修则**下载、导出、朗读、TTS、视频、Web 服务全部不可用**。
+- **为什么不能绕过**：`CacheBookService` 是 final class，无法在自家层继承覆写。
+- **验证**：`assembleDebug` 通过，7 处调用全部编译通过。
+- **⚠️ 未完全解决**：修了 type 参数后，模拟器上仍报
+  `does not have any types` + `Stop FGS timeout`。
+  已确认的**第一道关卡是 `POST_NOTIFICATIONS` 权限**
+  （引擎 `BaseService.checkPermission()` 只在授权后才调 `startForeground`）。
+  授权后确实出现 `startForegroundNotification 被调用`，但**系统仍拒绝**。
+  **下载功能目前标记为「有已知问题」**，需要继续排查。
+- **回滚**：`git revert` 这个 commit 即可恢复引擎原状。

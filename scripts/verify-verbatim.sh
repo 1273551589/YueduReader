@@ -24,7 +24,13 @@ err() { echo "FAIL: $*" >&2; errors=$((errors + 1)); }
 [ -d "$REF" ]    || { echo "FAIL: 黄金副本不存在: $REF" >&2; exit 1; }
 [ -d "$TARGET" ] || { echo "FAIL: 目标工程不存在: $TARGET" >&2; exit 1; }
 
-WHITELIST_FILES="app/build.gradle gradle/libs.versions.toml build.gradle settings.gradle app/src/main/AndroidManifest.xml app/src/main/res/values/strings.xml"
+# DEVIATION-001（2026-11-30）：Android 14+ 前台服务必须传 foregroundServiceType，
+# 引擎的 7 处 startForeground 是两参数版本，服务会被 Stop FGS timeout 杀掉。
+# 这是**唯一一处有意修改引擎**，逐文件具名放行（不用通配符，避免掩盖别的问题）。
+# 详见 docs/parity/DEVIATIONS.md 的 DEV-001。
+DEVIATION_001_FILES="app/src/main/java/io/legado/app/service/CacheBookService.kt app/src/main/java/io/legado/app/service/ExportBookService.kt app/src/main/java/io/legado/app/service/DownloadService.kt app/src/main/java/io/legado/app/service/VideoPlayService.kt app/src/main/java/io/legado/app/service/WebService.kt app/src/main/java/io/legado/app/service/BaseReadAloudService.kt"
+
+WHITELIST_FILES="app/build.gradle gradle/libs.versions.toml build.gradle settings.gradle app/src/main/AndroidManifest.xml app/src/main/res/values/strings.xml $DEVIATION_001_FILES"
 
 # 构建产物 / 本地环境文件 / 第三方凭据：不参与比对。
 # 必须按「路径段」匹配；用 *build* 通配会误伤 app/build.gradle。

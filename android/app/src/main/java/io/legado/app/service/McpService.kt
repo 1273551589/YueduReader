@@ -150,7 +150,8 @@ class McpService : BaseService() {
             stopSelf()
             return
         }
-        startForeground(NotificationId.McpService, builder.build())
+        // ★ DEVIATION-001：补第三个参数（Android 14+ 必须传 foregroundServiceType）
+        startForeground(NotificationId.McpService, builder.build(), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         terminalStopJob?.cancel()
         terminalStopJob = lifecycleScope.launch {
             delay(TERMINAL_NOTIFICATION_DURATION)
@@ -228,7 +229,8 @@ class McpService : BaseService() {
 
     override fun startForegroundNotification() {
         val (builder, _) = createNotification(terminal = stopping)
-        startForeground(NotificationId.McpService, builder.build())
+        // ★ DEVIATION-001：补第三个参数（Android 14+ 必须传 foregroundServiceType）
+        startForeground(NotificationId.McpService, builder.build(), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
     }
 
     private fun createNotification(terminal: Boolean = false): Pair<NotificationCompat.Builder, Boolean> {

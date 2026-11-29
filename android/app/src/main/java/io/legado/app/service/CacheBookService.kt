@@ -180,7 +180,11 @@ class CacheBookService : BaseService() {
     override fun startForegroundNotification() {
         notificationBuilder.setContentText(notificationContent)
         val notification = notificationBuilder.build()
-        startForeground(NotificationId.CacheBookService, notification)
+        // ★ DEVIATION-001（本项目有意偏离：修 Android 14+ 前台服务被杀）
+        // targetSdk 36 下两参数 startForeground 会被系统视为「未声明 type」，
+        // 服务在 2 秒后被 Stop FGS timeout 杀掉。必须显式传 type。
+        // ★ DEVIATION-001：补第三个参数（Android 14+）
+        startForeground(NotificationId.CacheBookService, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
     }
 
 }

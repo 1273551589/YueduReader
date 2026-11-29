@@ -154,6 +154,11 @@ internal fun ShelfScreen(
             onSearch = { services.openLegadoActivity(LegadoClass.SEARCH) },
             onHistory = { showHistory = true },
             onManageSources = { services.openLegadoActivity(LegadoClass.BOOK_SOURCE) },
+            onImportLocal = {
+                services.openLegadoActivity(
+                    "io.legado.app.ui.book.import.local.ImportBookActivity",
+                )
+            },
         )
 
         CapsuleTabRow(
@@ -224,6 +229,7 @@ private fun ShelfTopBar(
     onSearch: () -> Unit,
     onHistory: () -> Unit,
     onManageSources: () -> Unit,
+    onImportLocal: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     var menuOpen by remember { mutableStateOf(false) }
@@ -264,6 +270,15 @@ private fun ShelfTopBar(
                 )
             }
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text("导入本地书") },
+                    onClick = {
+                        menuOpen = false
+                        // M4-S5（R-LIB-3）：桥接引擎的 ImportBookActivity。
+                        // 它用 SAF 选文件（HandleFileContract），用户自己选。
+                        onImportLocal()
+                    },
+                )
                 DropdownMenuItem(
                     text = { Text("书源管理") },
                     onClick = {
@@ -615,9 +630,20 @@ private fun BookMenuHost(
             text = { Text("下载全部章节") },
             onClick = {
                 onDismiss()
-                val ok = com.ayanami.reader.feature.download.BookActions
-                    .download(context, target.bookUrl)
-                toast(context, if (ok) "已开始下载（后台进行）" else "下载启动失败")
+                if (!com.ayanami.reader.feature.download.BookActions
+                        .hasNotificationPermission(context)
+                ) {
+                    // 没通知权限 → 前台服务起不来 → 下载会静默失败。
+                    // 与其让用户以为「点了没反应」，不如明确告诉他去哪开。
+                    toast(
+                        context,
+                        "需要通知权限才能后台下载。请到 系统设置 → 应用 → 阅读 → 通知 打开",
+                    )
+                } else {
+                    val ok = com.ayanami.reader.feature.download.BookActions
+                        .download(context, target.bookUrl)
+                    toast(context, if (ok) "已开始下载（后台进行）" else "下载启动失败")
+                }
             },
         )
         // M4-S2：导出 TXT（EPUB 见下方二级菜单的简化处理）
