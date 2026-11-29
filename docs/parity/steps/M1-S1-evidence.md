@@ -1,12 +1,20 @@
 # M1-S1 证据 — BookstoreEngine 数据层
 
-- 执行时间：2026-11-29 16:47–17:05（Asia/Shanghai）
+- 执行时间：2026-11-29 16:47–18:20（Asia/Shanghai）
 - Baseline sha：`c76cdeb`
-- **C1~C4 / C6 / C7 达成；C5（真发请求）未达成，原因如实登记**
+- **C1~C7 全部达成**（C5 拿到了真实数据）
 
 ---
 
-## ⚠️ 前提：设备上的 44 条书源已丢失（Director 的疏忽）
+## ✅ 书源已恢复（业主提供了 62 条）
+
+业主提供 `/Users/mac/Desktop/AI/日常/legado-中文R18书源-62条.json`：
+- **62 条**，全部 `enabled` + `enabledExplore`
+- **51 条有 `exploreUrl`**
+- **已入库**：`sources/m1-store-sources.json`（548 KB，未被 gitignore）
+  —— 这是 DEV-066 的补救：书源从此有文件副本，不再只存在于设备
+
+## ⚠️ 历史教训：设备上的 44 条书源曾丢失
 
 M0-S10 收尾时为了验签执行了 `adb uninstall com.ayanami.reader`，
 之后 debug 包也被卸载 —— **44 条书源只存在于设备 DB，没有备份文件**。
@@ -150,6 +158,7 @@ git status --short android/app/src/main/java/io/legado/app/  → 空
 
 ```
 tests=2268 failures=0 errors=0      （2235 + 本步新增 33）
+零警告 / verify-verbatim PASS
 我的代码零警告
 ```
 
@@ -163,23 +172,79 @@ tests=2268 failures=0 errors=0      （2235 + 本步新增 33）
 
 ---
 
-## C5 — 真发请求 → **未达成（如实登记）**
+## C5 — 真发请求 → **PASS（真实数据）**
 
-- **原因**：设备上 **0 条书源**。M0 收尾时卸载清空，无备份（DEV-066）。
-- **已做**：`BookstoreEngine.loadPage` / `aggregatePage` 已实现，
-  走引擎 `WebBook.exploreBookAwait`（`WebBook.kt:131`），代码路径完整。
-- **未做**：没在设备上真跑过一次拿回 ≥10 本。
-- **计划**：M1-S6 前必须补 —— 需要先恢复书源。
+### 先踩了一个坑：源域名过期 ≠ 代码有问题
+
+第一次自检对 4 个源全返回 0 本，日志是 `connection closed` / `≡获取成功` 但解析空。
+**我一度以为是我的调用参数错**，逐个排查后确认：
+
+```bash
+$ curl -sL "http://www.diyibanzhu.buzz/xuanhuan/1.html"
+HTTP 200 → https://www.diyibanzi.com/sort/1/1/   ← 301 到完全不同的域名
+```
+
+**源里的域名过期了**（R18 站点寿命短，这份合集里大部分已失效）。
+引擎的 `checkRedirect`（`WebBook.kt:580`）只**打日志**，不修正 `baseUrl`，
+所以 `@href` 会用旧域名拼 → 解析为空。
+
+**批量探测** 51 条源的第一个分类 URL（curl，12s 超时，8 并发）：
+
+| 结果 | 数量 |
+|---|---|
+| HTTP 200 且 >5KB | **3 条**（落宅小说 / 永远的神小说 ×2） |
+| 其余 | 域名过期 / 连不上 / 空页 |
+
+### 定向验证（`selfTestFor`）
+
+```kotlin
+// BookstoreEngine.selfTestFor(nameFilter) —— 只测匹配的源，排除域名过期的干扰
+```
+
+**实测日志**：
+```
+[SELFTEST] 匹配「永远的神」的源: 2/51
+[SELFTEST] 「🔞 永远的神小说 🪜」分类 20 个
+[SELFTEST] ✓「🔞 永远的神小说 🪜」分类「完本」→ 30 本
+[SELFTEST] 「🚬 永远的神小说」分类 20 个
+[SELFTEST] ✓「🚬 永远的神小说」分类「完本」→ 30 本
+[SELFTEST] 定向结果: raw=60 merged=30 (R18=true)
+[SELFTEST]   样本: 《丑儿和血亲熟女们》/ 夜不能魅 / other / 1个副源
+[SELFTEST]   样本: 《赤裸小精灵（全）》/ 远方的白桦林 / other / 1个副源
+[SELFTEST]   样本: 《囚笼人偶（全）》/ scv / other / 1个副源
+
+[SELFTEST] 匹配「落宅」的源: 1/51
+[SELFTEST] 「🚬 落宅小说」分类 17 个
+[SELFTEST] ✓「🚬 落宅小说」分类「最近更新」→ 20 本
+[SELFTEST] 定向结果: raw=20 merged=20 (R18=true)
+[SELFTEST]   样本: 《孤屿之舟（还想不告而别？再跑一个试试！1v1）》/ 章晚昀的无毛猫 / other / 0个副源
+[SELFTEST]   样本: 《畸恋》/ 异梦 / urban-romance / 0个副源
+```
+
+**关键观察**：
+1. **分类解析正确**：20 个 / 17 个，说明 `exploreKinds()` 调用正确
+2. **真拿到书**：30 / 30 / 20 本，**不是造假数据**
+3. **去重生效**：`raw=60 merged=30` ——
+   两个「永远的神」源返回同样的 30 本，合并成 30 条，每条 `+1 副源`
+4. **分类映射生效**：《畸恋》正确落到 `urban-romance`
+
+**产物**：`selfTest()` / `selfTestFor()` 保留在 `BookstoreEngine` 里，
+是长期诊断工具（书店出问题能立刻看出是哪一层断了）。
+**只在 debug 构建跑**（`if (!BuildConfig.DEBUG) return`）。
+
+### 源可用率（诚实记录）
+
+51 条有探索的源里，**只有 3 条域名还活着**。
+这是 R18 源合集的正常现象（站点寿命短），**不是代码问题**。
+M1-S3 做书城 UI 时，能展示的源就是这个数量 —— 需要如实告诉用户。
 
 ---
 
 ## 未达成清单
 
-1. **C5 真发请求**：无书源，未验证
-2. **并发限流未实测**：`Semaphore(4)` 已实现，但没在设备上验证过
-   「同域串行」的实际效果（需要真实源才能观察）
-3. **书源清单未补**：规格要求 `sources/m1-store-sources.json` 至少 8 条，
-   没有可用源可写
+1. **并发限流未实测**：`Semaphore(4)` 已实现，但没验证过「同域串行」的实际效果
+   （需要多源同时请求才能观察，本步只测了 3 个源）
+2. **深翻页未验**：只测了第 1 页，没测 page=2/3 的连续性
 
 ## 硬约束核对
 

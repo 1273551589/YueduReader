@@ -34,6 +34,8 @@ should_skip() {
     .gradle|.gradle/*|*/.gradle|*/.gradle/*)             return 0 ;;
     .kotlin|.kotlin/*|*/.kotlin|*/.kotlin/*)             return 0 ;;
     local.properties|*/local.properties)                 return 0 ;;
+    # macOS Finder 自动生成的垃圾文件（不是源码，不该参与比对）
+    .DS_Store|*/.DS_Store)                               return 0 ;;
     app/cronetlib|app/cronetlib/*|*/app/cronetlib/*)     return 0 ;;
     app/so|app/so/*|*/app/so/*)                          return 0 ;;
     app/google-services.json|*/app/google-services.json) return 0 ;;

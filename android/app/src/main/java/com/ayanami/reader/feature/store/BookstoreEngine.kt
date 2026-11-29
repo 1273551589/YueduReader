@@ -191,6 +191,107 @@ internal class BookstoreEngine(
         }
     }
 
+    /**
+     * 自检：真发一次请求，把结果打进 logcat。
+     *
+     * ## 为什么需要这个
+     * M1-S1 的 C5 要求「真发请求拿回 ≥10 本书」。书店 UI 还没做，
+     * 没有界面可以点，所以留一个可被 adb 触发（或启动时调一次）的自检入口。
+     * 它同时是**长期诊断工具** —— 书城出问题时能立刻看出是哪一层断了。
+     *
+     * 输出形如：
+     * ```
+     * D BookstoreEngine: [SELFTEST] sources=51
+     * D BookstoreEngine: [SELFTEST] 源「我爱电影」→ 分类 3 个，首页 24 本
+     * D BookstoreEngine: [SELFTEST] 合计 raw=180 merged=142 (R18=on)
+     * ```
+     */
+    /**
+     * 定向自检：只测名字匹配 [nameFilter] 的源。
+     * 用来排除「域名过期」的干扰，验证数据层本身。
+     */
+    suspend fun selfTestFor(nameFilter: String, r18Enabled: Boolean = true): String =
+        withContext(Dispatchers.IO) {
+            val sb = StringBuilder()
+            val all = exploreSources()
+            val picked = all.filter { it.bookSourceName.contains(nameFilter, ignoreCase = true) }
+            sb.append("[SELFTEST] 匹配「$nameFilter」的源: ${picked.size}/${all.size}\n")
+            Log.d(TAG, "[SELFTEST] 匹配「$nameFilter」的源: ${picked.size}/${all.size}")
+            if (picked.isEmpty()) return@withContext sb.toString()
+
+            val allRaw = ArrayList<StoreBookMerger.Raw>()
+            picked.forEach { src ->
+                val cats = categoriesOf(src)
+                Log.d(TAG, "[SELFTEST] 「${src.bookSourceName}」分类 ${cats.size} 个")
+                var got = 0
+                for (cat in cats.take(5)) {
+                    val raws = loadPage(src, cat.url, 1)
+                    if (raws.isNotEmpty()) {
+                        allRaw.addAll(raws)
+                        got = raws.size
+                        Log.d(TAG, "[SELFTEST] ✓「${src.bookSourceName}」分类「${cat.title}」→ $got 本")
+                        break
+                    }
+                }
+                if (got == 0) Log.d(TAG, "[SELFTEST] ✗「${src.bookSourceName}」5 个分类都空")
+            }
+            val merged = StoreBookMerger.merge(allRaw, lexicon, r18Enabled)
+            val line = "[SELFTEST] 定向结果: raw=${allRaw.size} merged=${merged.size} (R18=$r18Enabled)"
+            sb.append(line)
+            Log.d(TAG, line)
+            // 打几个书名做证据
+            merged.take(5).forEach { b ->
+                Log.d(TAG, "[SELFTEST]   样本: 《${b.name}》/ ${b.author} / ${b.mainCategory} / ${b.extraSourceCount}个副源")
+            }
+            sb.toString()
+        }
+
+    suspend fun selfTest(r18Enabled: Boolean = true, maxSources: Int = 12): String =
+        withContext(Dispatchers.IO) {
+            val sb = StringBuilder()
+            val sources = exploreSources()
+            sb.append("[SELFTEST] sources=${sources.size}\n")
+            Log.d(TAG, "[SELFTEST] sources=${sources.size}")
+
+            if (sources.isEmpty()) {
+                sb.append("[SELFTEST] 没有可用源，中止\n")
+                Log.d(TAG, "[SELFTEST] 没有可用源，中止")
+                return@withContext sb.toString()
+            }
+
+            val picked = sources.take(maxSources)
+            var totalRaw = 0
+            val allRaw = ArrayList<StoreBookMerger.Raw>()
+            var okSources = 0
+            picked.forEach { src ->
+                val cats = categoriesOf(src)
+                if (cats.isEmpty()) {
+                    Log.d(TAG, "[SELFTEST] 源「${src.bookSourceName}」→ 无分类")
+                    return@forEach
+                }
+                // 一个分类拿不到就试下一个分类（有些源的第一个分类是坏的）
+                var raws: List<StoreBookMerger.Raw> = emptyList()
+                var usedCat = ""
+                for (cat in cats.take(3)) {
+                    raws = loadPage(src, cat.url, 1)
+                    if (raws.isNotEmpty()) { usedCat = cat.title; break }
+                }
+                totalRaw += raws.size
+                if (raws.isNotEmpty()) okSources++
+                allRaw.addAll(raws)
+                val line = "[SELFTEST] 源「${src.bookSourceName}」→ 分类 ${cats.size} 个，" +
+                    (if (raws.isNotEmpty()) "「$usedCat」首页 ${raws.size} 本" else "试了 3 个分类都是 0 本")
+                sb.append(line).append('\n')
+                Log.d(TAG, line)
+            }
+
+            val merged = StoreBookMerger.merge(allRaw, lexicon, r18Enabled)
+            val line2 = "[SELFTEST] 合计 试了${picked.size}源/${okSources}源有书 raw=$totalRaw merged=${merged.size} (R18=$r18Enabled)"
+            sb.append(line2).append('\n')
+            Log.d(TAG, line2)
+            sb.toString()
+        }
+
     /** 供测试/诊断：当前词典是否降级。 */
     internal fun lexiconIsDegraded(): Boolean =
         lexicon.allMainCategories().isEmpty()
