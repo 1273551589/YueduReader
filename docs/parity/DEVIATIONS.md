@@ -861,3 +861,47 @@ M0-S8（书源健康检查）如果照第一版写「导入修好的书源然后
   （同一台设备装不了两个），是**产品取舍**，该由业主决定。
 - **批准状态**：**待业主决定**。若选择「发布版用 com.ayanami.reader」，
   需要移除 `applicationIdSuffix` 并接受 debug/release 不能共存。
+
+## DEV-057 — `MainActivity` 仍导出且显示引擎原文隐私协议
+
+- **事实**：`io.legado.app.ui.main.MainActivity` 在 manifest 里
+  `exported=true` 且带独立的 `MAIN/LAUNCHER` intent-filter
+  （M0-S5 把 launcher 移到 `HostActivity` 时没删它）。
+  从它启动会走引擎的 `privacyPolicy()`，显示 **`assets/privacyPolicy.md` 原文**
+  —— 含「采用 Google Firebase 收集崩溃报告」，与实际不符（DEV-003 已剥离 Firebase）。
+- **为什么没删**：删 `exported` 或 intent-filter 会改动 manifest 的**删除行**，
+  而 `verify-verbatim.sh` 的 manifest 白名单只允许「WelcomeActivity 的 intent-filter」。
+  要改需扩白名单，属流程变更。
+- **影响**：用户从桌面图标启动走 `HostActivity`（正确文案）；
+  只有当外部 App 显式拉起 `MainActivity` 时才会看到原文。
+- **批准状态**：M0 范围内可接受（主入口正确），**M1 前应处理**。
+
+## DEV-058 — 「导入」入口曾指向空白页（已修，可用性硬伤）
+
+- **问题**：`SourceScreen.kt` 的「导入」按钮与空态「导入书源」都指向
+  `BridgeTarget.ONLINE_IMPORT`（`OnLineImportActivity`）。
+  那是「从 URL 在线导入」的页面，需要 `legado://import/bookSource?src=...` 深链。
+  本地 `startActivity` 起来是**空白 translucent 页**（无输入框、无按钮）。
+- **后果**：新装用户**无法导入任何书源** —— 唯一入口是空白页。
+- **为什么没被早发现**：M0-S6b 只验了「按钮能点开某个 Activity」，
+  没验「那个页面有内容」；M0-S10 的审计把「书源管理 4 项」都列了，
+  但**没把「导入」当成一项**去验可达性。
+- **修法**：改指向 `BOOK_SOURCE_MANAGE`（引擎书源管理页，带完整导入菜单）。
+- **实测**：全新安装清空数据 → 点「导入书源」→ `BookSourceActivity`，
+  UI 有搜索框/全选/删除，**不再是空白**。
+- **教训**：「按钮能点开一个 Activity」≠「那个页面可用」。
+  审计要验**落点的可用性**，不只是可达性。
+
+## DEV-059 — 审计报告行号大面积错位（已修，并加了自动校验）
+
+- **问题**：`M0-audit.md` 里六项设置的「读点」全写成 `ReaderRoot.kt:57~62`，
+  实际那 6 行是 `AndroidView(factory = ...)`；**真实读点 122~127**。
+  主题生效点写 `481`（是注释），真代码 482/483。审核抽 6 处**错 3 处（50%）**。
+- **性质**：与连续 4 次的「编造理由」同源 —— **凭记忆写行号，没核对**。
+- **修法**：
+  1. 全部改正（8 处引用逐条 `sed -n 'Np'` 核对）
+  2. 新增 `scripts/verify-audit-refs.py`：自动提取 `Xxx.kt:NNN` 并校验
+     「行号有效 + 非空 + 内容含预期关键词」
+  3. **反向测试**：注入 `ReaderRoot.kt:57` → FAIL（指出 `AndroidView(` 不含关键词）
+- **教训**：文档里的行号引用**必须能被脚本验证**，否则它比没有更糟
+  （读者会以为已核实）。

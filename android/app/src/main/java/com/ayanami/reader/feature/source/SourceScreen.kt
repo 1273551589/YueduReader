@@ -113,7 +113,12 @@ internal fun SourceScreen(
                 onSelectAll = { selection.toggleAll(visible.map { it.bookSourceUrl }) },
                 onExitMulti = { selection.clear() },
                 onNew = { services.openLegadoActivity(BridgeTarget.BOOK_SOURCE_EDIT, BridgeTarget.newSourceArgs) },
-                onSearch = { services.openLegadoActivity(BridgeTarget.ONLINE_IMPORT, null) },
+                // ★ 不能指向 ONLINE_IMPORT：那是「从 URL 在线导入」的页面，
+                // 需要 `legado://import/bookSource?src=...` 这种带参数的深链，
+                // 从本地 startActivity 起来是**空白 translucent 页**（审核实测）。
+                // 改用引擎的书源管理页 —— 它带完整的导入菜单
+                // （本地文件 / 剪贴板 / 二维码 / 在线），是本版本的可靠落点。
+                onSearch = { services.openLegadoActivity(BridgeTarget.BOOK_SOURCE_MANAGE, null) },
             )
 
             if (!multi) {
@@ -133,7 +138,7 @@ internal fun SourceScreen(
 
                 items.isEmpty() -> StateView(
                     state = StateViewState.Empty(title = "还没有书源", actionLabel = "导入书源"),
-                    onAction = { services.openLegadoActivity(BridgeTarget.ONLINE_IMPORT, null) },
+                    onAction = { services.openLegadoActivity(BridgeTarget.BOOK_SOURCE_MANAGE, null) },
                     modifier = Modifier.weight(1f),
                 )
 

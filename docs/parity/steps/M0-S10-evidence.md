@@ -179,3 +179,83 @@ $ bash ./gradlew :app:assembleRelease
 2. **正式签名**：没有 keystore，用 debug 证书
 3. **包名与 v0.8.x 不同**：无法覆盖升级（引擎 buildType 设计）
 4. **书源置顶的设备验证**：代码审过，没在设备上点过
+
+
+---
+
+# 审核后修正（第 2 轮）
+
+审核 `reviewer-m0s10` 判 **FAIL**，3 项阻塞。全部已修。
+
+## B1 — 「导入」按钮是空白页（可用性硬伤，最严重）
+
+**问题**：`SourceScreen.kt:324` 的「导入」按钮绑 `onSearch` →
+`BridgeTarget.ONLINE_IMPORT`（`OnLineImportActivity`）。
+那是「从 URL 在线导入」的页面，需要 `legado://import/bookSource?src=...` 深链，
+从本地 `startActivity` 起来是**空白 translucent 页**（无输入框无按钮）。
+
+**后果**：新装用户点「导入」→ 空白页 → **无法导入任何书源**（唯一入口坏了）。
+空态按钮走的同一条路，同样空白。**我的审计把它当成通过项，是漏审。**
+
+**修法**：改指向 `BridgeTarget.BOOK_SOURCE_MANAGE`（`BookSourceActivity`）——
+引擎的书源管理页带完整导入菜单。
+
+**实测（全新安装、清空数据、模拟真新用户）**：
+```
+同意隐私 → 书架「共 0 本 / 导入书源」→ 点它
+topResumedActivity = io.legado.app.ui.book.source.manage.BookSourceActivity
+UI: Search book sources / Select all(0/0) / Inverse / Delete
+```
+截图 `out/m0-s10-import-entry.png`。**不再是空白页。**
+
+## B2 — 审计报告行号 6 处错 3 处（50%）
+
+**我的错**：六项设置的「读点」全写成 `ReaderRoot.kt:57~62`，
+实际那 6 行是 `AndroidView(factory = ...)`；**真实读点是 122~127**。
+主题生效点写 `481`，实际 481 是注释，真代码在 482/483。
+
+**修法**：全部改正，并**做了自动校验脚本** `scripts/verify-audit-refs.py`：
+- 提取文档里所有 `Xxx.kt:NNN` 引用
+- 校验行号有效 + 非空 + **内容含预期关键词**（`styleState.` / `ReadBookConfig` 等）
+- 反向测试：注入 `ReaderRoot.kt:57` → **FAIL**（指出内容不含关键词）；还原 → PASS
+
+**当前结果**：`VERDICT: PASS (引用 8 处，全部有效)`
+
+## B3 — `onClick = {}` 判据自相矛盾
+
+**实际是 1 处**（朗读项的 `onClick = {}`），报告写 0。
+但 `MenuEntry` 内部 `if (enabled) Modifier.clickable else Modifier` 把点击卸掉了 ——
+是**显式豁免**，不是遗漏。
+
+**修法**：报告改记为「**1（已豁免）**」，并说明豁免理由。
+
+## 其余修正
+
+| 项 | 修法 |
+|---|---|
+| `M0-audit.md` 残留 `[dedup:ref sha=...]` 工具痕迹 | 已清除 |
+| 依赖证明命令路径错（`core/` vs `android/core/`） | 已改正 |
+| 「置顶」在审计表里计为通过但未设备验证 | 改标「⚠ 仅代码审，设备未验证」 |
+| `releases/v0.9.0.md` 自相矛盾（「可覆盖」vs「无法覆盖」） | 已改为「**无法覆盖**（包名不同）」 |
+
+**已如实说明**：`MainActivity` 仍 `exported=true` 且有独立 LAUNCHER filter，
+从它启动会显示引擎原文隐私协议（含 Firebase）。这是引擎原有入口，
+我们的 `HostActivity` 才是新入口 —— 已登记为 DEV-057。
+
+---
+
+## 第 2 轮最终验证
+
+```
+tests=2235 failures=0 errors=0
+我的代码零警告
+verify-verbatim.sh        VERDICT: PASS
+verify-audit-refs.py      VERDICT: PASS (8 处引用全部有效)
+```
+
+**Release APK 重建**：
+```
+dist/YueduReader-0.9.0-release.apk   27,656,986 bytes
+versionCode = 160（上轮 159 → 本步新增 commit 后自动递增，证明修复有效）
+versionName = 3.26112912
+```
